@@ -239,13 +239,11 @@
         </div>
         <button id="closeStoriesBtn" type="button" class="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm leading-none" aria-label="Закрыть истории">✕</button>
       </div>
-      <!-- Story Content Body -->
-      <div id="storyBody" class="flex-1 overflow-y-auto scrollbar-thin px-5 py-3 flex flex-col justify-center"></div>
-      <!-- Story Navigation -->
-      <div class="p-4 pt-2 flex items-center justify-between gap-3 shrink-0 border-t border-white/10">
-        <button id="storyPrevBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">← Назад</button>
-        <span id="storyCounter" class="text-[11px] text-stone-300">1 / 1</span>
-        <button id="storyNextBtn" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-white text-plum-900 hover:bg-rose-50 transition">Дальше →</button>
+      <!-- Story Content Body (tap right side for next, left side for prev) -->
+      <div id="storyBody" class="flex-1 overflow-y-auto scrollbar-thin px-5 py-3 flex flex-col justify-center cursor-pointer select-none"></div>
+      <!-- Minimal Story Hint -->
+      <div class="px-4 py-3 flex items-center justify-center shrink-0">
+        <span id="storyCounter" class="text-[11px] text-stone-400">1 / 1</span>
       </div>
     </div>
   </div>
@@ -385,7 +383,7 @@
           osc.type = 'sine';
           osc.frequency.setValueAtTime(520, now);
           osc.frequency.exponentialRampToValueAtTime(660, now + 0.05);
-          gain.gain.setValueAtTime(0.10, now);
+          gain.gain.setValueAtTime(0.05, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
           osc.connect(gain); gain.connect(ctx.destination);
           osc.start(now); osc.stop(now + 0.06);
@@ -396,7 +394,7 @@
             const t = now + i * 0.07;
             osc.frequency.setValueAtTime(f, t);
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+            gain.gain.linearRampToValueAtTime(0.10, t + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(t); osc.stop(t + 0.25);
@@ -407,7 +405,7 @@
             osc.type = 'sine';
             const t = now + i * 0.1;
             osc.frequency.setValueAtTime(f, t);
-            gain.gain.setValueAtTime(0.14, t);
+            gain.gain.setValueAtTime(0.07, t);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(t); osc.stop(t + 0.16);
@@ -419,7 +417,7 @@
             const t = now + i * 0.085;
             osc.frequency.setValueAtTime(f, t);
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.20, t + 0.02);
+            gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(t); osc.stop(t + 0.35);
@@ -1978,11 +1976,33 @@
           <p class="text-xs sm:text-sm text-stone-600 mt-1">Время: <strong>${formatTimeSec(state.sessionElapsedSec)}</strong> (~${avgSec} сек/вопрос)${isExam ? ` • Ошибок: ${state.examErrors}` : ''}</p>
           <div class="mt-5 flex flex-wrap justify-center gap-2">
             <button id="retryQuizBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-stone-200">Ещё раз</button>
-            <button id="goAnalyticsBtn" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-plum-600 text-white">Смотреть аналитику →</button>
+            <button id="nextDayTaskBtn" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-plum-600 text-white hover:bg-plum-700 transition">Следующий урок →</button>
           </div>
         </div>`;
+        const planNow = buildStudyPlan();
+        const curDayNow = Math.min(getCurrentPlanDay(), planNow.length);
+        const todayNow = planNow[Math.max(0, curDayNow - 1)];
+        const nextTask = todayNow ? todayNow.tasks.find(t => !isTaskDone(t)) : null;
+        const nextBtn = document.getElementById('nextDayTaskBtn');
+        if (nextBtn) {
+          if (nextTask && nextTask.action) {
+            nextBtn.textContent = nextTask.action.type === 'lesson' ? 'Следующий урок →' : 'Следующее задание →';
+          } else {
+            nextBtn.textContent = 'К плану дня →';
+          }
+          nextBtn.addEventListener('click', () => {
+            playSound('tap');
+            if (!nextTask || !nextTask.action) { state.mode = 'plan'; renderAll(); return; }
+            const a = nextTask.action;
+            if (a.type === 'lesson') { state.activeTopicId = a.id; state.mode = 'lesson'; state.lessonStep = 0; renderAll(); }
+            else if (a.type === 'mistakes') startQuiz('mistakes', 'Работа над ошибками');
+            else if (a.type === 'blitz') startQuiz('blitz', 'Блиц-ловушки ГАИ');
+            else if (a.type === 'ticket') { state.activeTicketNum = a.num; startQuiz('ticket_quiz', `Билет №${a.num}`); }
+            else if (a.type === 'exam') startExamSimulation();
+            else if (a.type === 'checklist') { state.mode = 'checklist'; renderAll(); }
+          });
+        }
         document.getElementById('retryQuizBtn').addEventListener('click', () => { isExam ? startExamSimulation() : startQuiz(state.mode, state.quizLabel); });
-        document.getElementById('goAnalyticsBtn').addEventListener('click', () => { state.mode = 'analytics'; renderAll(); });
         return;
       }
 
@@ -2210,8 +2230,6 @@
       document.getElementById('storyHeaderSub').textContent = s.sub;
       document.getElementById('storyBody').innerHTML = s.html;
       document.getElementById('storyCounter').textContent = `${storyIdx + 1} / ${storySlides.length}`;
-      document.getElementById('storyPrevBtn').classList.toggle('invisible', storyIdx === 0);
-      document.getElementById('storyNextBtn').textContent = storyIdx < storySlides.length - 1 ? 'Дальше →' : 'К занятиям!';
     }
 
     function closeStories() {
@@ -2243,8 +2261,18 @@
 
     document.getElementById('openStoriesBtn').addEventListener('click', () => { playSound('tap'); openStories(); });
     document.getElementById('closeStoriesBtn').addEventListener('click', closeStories);
-    document.getElementById('storyPrevBtn').addEventListener('click', () => { if (storyIdx > 0) { storyIdx--; renderStorySlide(); } });
-    document.getElementById('storyNextBtn').addEventListener('click', () => { if (storyIdx < storySlides.length - 1) { storyIdx++; renderStorySlide(); } else closeStories(); });
+    document.getElementById('storyBody').addEventListener('click', (e) => {
+      if (e.target && e.target.closest('button, a')) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      if (relX < 0.35) {
+        if (storyIdx > 0) { playSound('tap'); storyIdx--; renderStorySlide(); }
+      } else {
+        playSound('tap');
+        if (storyIdx < storySlides.length - 1) { storyIdx++; renderStorySlide(); }
+        else closeStories();
+      }
+    });
 
     document.getElementById('soundToggleBtn').addEventListener('click', () => { state.soundEnabled = !state.soundEnabled; saveState(); updateChrome(); if (state.soundEnabled) playSound('tap'); });
     document.getElementById('planNavBtn').addEventListener('click', () => { stopTimers(); playSound('tap'); state.mode = 'plan'; closeMobileSidebar(); renderAll(); });
