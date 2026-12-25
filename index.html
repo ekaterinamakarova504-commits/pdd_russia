@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>АвтоБот ПДД 2027 Pro — Категория B</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            cream: '#fdfaf7',
+            blush: '#fdf2f4',
+            plum: {
+              50: '#fdf2f6',
+              100: '#fce7ef',
+              200: '#fbcfe0',
+              300: '#f9a8c9',
+              500: '#be185d',
+              600: '#9d174d',
+              700: '#831843',
+              900: '#500724',
+            },
+            sage: {
+              50: '#f0fdf6',
+              100: '#dcfce9',
+              200: '#bbf7d4',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #fdfaf7;
+      color: #292524;
+    }
+    .bot-fade {
+      animation: fadeSlide 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(7px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #e7e5e4; border-radius: 9999px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-cream text-stone-800">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 -ml-1 rounded-xl text-stone-600 hover:bg-stone-100 active:bg-stone-200" aria-label="Открыть меню">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-plum-600 to-rose-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l1.8-4.5A2 2 0 017.65 7.2h8.7a2 2 0 011.85 1.3L20 13m-16 0h16m-16 0v3.5a1 1 0 001 1h1.5a1 1 0 001-1V16h9v.5a1 1 0 001 1H19a1 1 0 001-1V13"/>
+            <circle cx="7.5" cy="14" r="1.2" fill="currentColor"/>
+            <circle cx="16.5" cy="14" r="1.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-sm sm:text-base text-stone-900 truncate">АвтоБот ПДД</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-plum-50 text-plum-700 border border-plum-200">Категория B</span>
+          </div>
+          <p class="text-[11px] text-stone-500 truncate hidden sm:block">МКПП и АКПП • 800 вопросов • План и аналитика</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Stories Trigger -->
+        <button id="openStoriesBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-plum-600 to-rose-500 text-white hover:opacity-95 transition shadow-xs" title="Истории дня">
+          <span>✨</span>
+          <span class="hidden sm:inline">Истории</span>
+        </button>
+
+        <!-- Exam Probability Pill -->
+        <div class="hidden md:flex items-center gap-1.5 bg-sage-50 border border-sage-200 px-2.5 py-1.5 rounded-xl" title="Расчётная вероятность сдачи экзамена">
+          <span class="text-[11px] text-stone-500">Шанс сдачи:</span>
+          <span id="headerChanceText" class="text-xs font-extrabold text-sage-700">0%</span>
+        </div>
+
+        <!-- Sound Toggle -->
+        <button id="soundToggleBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200 transition" title="Звук">
+          <span id="soundIcon">🔊</span>
+        </button>
+
+        <!-- Cheat Sheet -->
+        <button id="cheatSheetBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition">
+          <span>📋</span>
+          <span class="hidden sm:inline">Шпаргалка</span>
+        </button>
+
+        <!-- Blitz -->
+        <button id="blitzBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-plum-50 text-plum-800 border border-plum-200 hover:bg-plum-100 transition">
+          <span>⚡</span>
+          <span class="hidden sm:inline">Блиц</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 max-w-7xl w-full mx-auto flex relative">
+
+    <!-- Mobile Backdrop -->
+    <div id="mobileBackdrop" class="fixed inset-0 bg-stone-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-white border-r border-stone-200/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <div class="p-4 border-b border-stone-100 flex items-center justify-between lg:hidden">
+        <span class="font-bold text-stone-900">Меню обучения</span>
+        <button id="closeSidebarBtn" type="button" class="p-1.5 rounded-xl text-stone-500 hover:bg-stone-100" aria-label="Закрыть меню">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Core Stats Mini Card -->
+      <div class="p-3.5 border-b border-stone-100 bg-blush/50">
+        <div class="flex items-center justify-between text-xs text-stone-600 mb-1">
+          <span class="font-medium">Освоено уроков</span>
+          <span id="sidebarTopicsCount" class="font-bold text-plum-700">0 / 7</span>
+        </div>
+        <div class="w-full h-1.5 bg-stone-200 rounded-full overflow-hidden mb-2">
+          <div id="sidebarProgressBar" class="h-full bg-plum-600 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-stone-500">
+          <span>База: <strong id="sidebarDbCount" class="text-stone-800">28</strong> вопр.</span>
+          <span>Серия: <strong id="streakCount" class="text-amber-700">0</strong> ✨</span>
+        </div>
+      </div>
+
+      <!-- Main App Navigation -->
+      <div class="p-2.5 border-b border-stone-100 space-y-1.5 bg-stone-50/50">
+        <button id="planNavBtn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition bg-white border-stone-200 text-stone-800 hover:bg-plum-50">
+          <span class="flex items-center gap-2"><span>🗓️</span><span>План занятий</span></span>
+          <span id="planDayBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-plum-100 text-plum-700 font-bold">День 1</span>
+        </button>
+
+        <button id="analyticsNavBtn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition bg-white border-stone-200 text-stone-800 hover:bg-sage-50">
+          <span class="flex items-center gap-2"><span>📊</span><span>Аналитика и прогресс</span></span>
+          <span id="sidebarChanceBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-sage-100 text-sage-700 font-bold">0%</span>
+        </button>
+
+        <button id="ticketsNavBtn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition bg-white border-stone-200 text-stone-800 hover:bg-plum-50">
+          <span class="flex items-center gap-2"><span>🎫</span><span>Билеты, номера, экзамен</span></span>
+          <span id="sidebarTicketsBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">0/40</span>
+        </button>
+
+        <button id="theoryTopicsNavBtn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition bg-white border-stone-200 text-stone-800 hover:bg-plum-50">
+          <span class="flex items-center gap-2"><span>📚</span><span>Теория и практика по темам</span></span>
+        </button>
+
+        <button id="cityChecklistNavBtn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition bg-white border-stone-200 text-stone-800 hover:bg-sage-50">
+          <span class="flex items-center gap-2"><span>✅</span><span>Чек-листы выезда в город</span></span>
+          <span id="checklistProgressBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-sage-100 text-sage-700 font-bold">0/12</span>
+        </button>
+      </div>
+
+      <!-- 7 Visual Lessons List -->
+      <div class="px-3 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">7 понятных уроков</div>
+      <nav id="topicList" class="flex-1 overflow-y-auto scrollbar-thin p-2.5 pt-1 space-y-1">
+        <!-- Populated by JS -->
+      </nav>
+
+      <!-- Footer: Mistakes & Safe Reset -->
+      <div class="p-3 border-t border-stone-200/80 space-y-2 bg-stone-50/70">
+        <button id="mistakesModeBtn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition">
+          <span class="flex items-center gap-2">
+            <span>⚠️</span>
+            <span>Работа над ошибками</span>
+          </span>
+          <span id="mistakesCountBadge" class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[11px]">0</span>
+        </button>
+
+        <button id="resetProgressBtn" type="button" class="w-full text-center py-1 text-[11px] font-medium text-stone-500 hover:text-rose-700 transition">
+          Сбросить прогресс вручную
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="flex-1 min-w-0 flex flex-col p-3 sm:p-6 max-w-4xl mx-auto w-full">
+      <!-- Header Card -->
+      <div id="topicHeaderCard" class="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 mb-4 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span id="topicBadge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-plum-50 text-plum-700 border border-plum-200/70">Урок 1</span>
+              <span id="topicTimeBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-mono">⏱ ~4 мин</span>
+              <span id="topicStatusBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">Новый</span>
+            </div>
+            <h2 id="topicTitle" class="text-lg sm:text-xl font-bold text-stone-900">Загрузка...</h2>
+            <p id="topicSubtitle" class="text-xs sm:text-sm text-stone-500 mt-0.5"></p>
+          </div>
+
+          <div id="modeTabs" class="inline-flex p-1 rounded-xl bg-stone-100 self-start sm:self-center shrink-0">
+            <button id="tabLesson" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">1. Разбор</button>
+            <button id="tabQuiz" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">2. Тест</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Content -->
+      <div id="mainContent" class="flex-1"></div>
+    </main>
+  </div>
+
+  <!-- Instagram-style Stories Overlay -->
+  <div id="storiesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-950/90 backdrop-blur-sm p-0 sm:p-4">
+    <div class="relative w-full h-full sm:h-auto sm:max-h-[88vh] sm:max-w-md bg-gradient-to-b from-plum-900 via-stone-900 to-stone-950 text-white sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl">
+      <!-- Segmented Progress Bars -->
+      <div id="storiesBars" class="flex gap-1 p-3 pt-4 sm:pt-3 shrink-0"></div>
+      <!-- Header -->
+      <div class="flex items-center justify-between px-4 pb-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full bg-gradient-to-br from-rose-400 to-plum-500 flex items-center justify-center text-xs font-bold">ПДД</div>
+          <div>
+            <div id="storyHeaderTitle" class="text-xs font-bold leading-none">Итоги и фокус дня</div>
+            <div id="storyHeaderSub" class="text-[10px] text-stone-300 mt-0.5">Ваш ежедневный разбор</div>
+          </div>
+        </div>
+        <button id="closeStoriesBtn" type="button" class="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm leading-none" aria-label="Закрыть истории">✕</button>
+      </div>
+      <!-- Story Content Body -->
+      <div id="storyBody" class="flex-1 overflow-y-auto scrollbar-thin px-5 py-3 flex flex-col justify-center"></div>
+      <!-- Story Navigation -->
+      <div class="p-4 pt-2 flex items-center justify-between gap-3 shrink-0 border-t border-white/10">
+        <button id="storyPrevBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">← Назад</button>
+        <span id="storyCounter" class="text-[11px] text-stone-300">1 / 1</span>
+        <button id="storyNextBtn" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-white text-plum-900 hover:bg-rose-50 transition">Дальше →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cheat Sheet Modal -->
+  <div id="cheatSheetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-stone-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-stone-200 flex items-center justify-between bg-blush/60">
+        <div>
+          <h3 class="font-bold text-base sm:text-lg text-stone-900">Шпаргалка цифр и обновлений 2026–2027</h3>
+          <p class="text-xs text-stone-500">Точные значения ПДД РФ для категории B</p>
+        </div>
+        <button id="closeCheatSheetBtn" type="button" class="p-2 rounded-xl text-stone-500 hover:bg-stone-200 transition" aria-label="Закрыть шпаргалку">✕</button>
+      </div>
+      <div class="p-4 sm:p-6 overflow-y-auto scrollbar-thin space-y-4 text-sm">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200"><div class="text-stone-500">Жилая зона / двор</div><div class="text-lg font-extrabold">20 км/ч</div></div>
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200"><div class="text-stone-500">Населённый пункт</div><div class="text-lg font-extrabold">60 км/ч</div></div>
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200"><div class="text-stone-500">Вне города</div><div class="text-lg font-extrabold">90 км/ч</div></div>
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200"><div class="text-stone-500">Автомагистраль</div><div class="text-lg font-extrabold">110 км/ч</div></div>
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200"><div class="text-stone-500">С прицепом (трасса/маг.)</div><div class="text-lg font-extrabold">70 / 90</div></div>
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200"><div class="text-stone-500">Буксировка (везде)</div><div class="text-lg font-extrabold">50 км/ч</div></div>
+        </div>
+        <ul class="space-y-1.5 text-xs sm:text-sm text-stone-700 bg-stone-50 p-3.5 rounded-xl border border-stone-200">
+          <li><strong>3 м</strong> — до сплошной линии разметки.</li>
+          <li><strong>5 м</strong> — до перекрёстка и <em>перед</em> пешеходным переходом (сразу за ним — можно).</li>
+          <li><strong>15 м</strong> — от остановок маршрутных ТС и такси.</li>
+          <li><strong>15 / 30 м</strong> — знак аварийной остановки в городе / за городом.</li>
+          <li><strong>50 м</strong> — ближе нельзя <em>стоять</em> до ж/д переезда (остановка разрешена).</li>
+          <li><strong>100 м</strong> — запрещён обгон до ж/д переезда и разворот при видимости менее 100 м.</li>
+        </ul>
+        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs sm:text-sm text-rose-950 space-y-1">
+          <div class="font-bold mb-1">5 поломок «Ехать нельзя вообще» (п. 2.3.1 ПДД):</div>
+          <div>1. Рабочие тормоза. 2. Рулевое управление. 3. Сцепное устройство (в составе автопоезда). 4. Не горят фары и задние габариты в темноте/туман. 5. Не работает водительский стеклоочиститель в дождь/снег.</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs sm:text-sm text-amber-950">
+          <strong>Экзамен 2026–2027 (Постановление № 508):</strong> практику назначают в течение 60 дней после теории; за телефон/шпаргалки — аннулирование на 12 месяцев. С 1 марта 2027 г. — обязательная аудио/видеозапись теории и электронная медсправка (ЕГИСЗ).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Double-Confirmed Reset Modal -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl border border-stone-200 shadow-xl max-w-sm w-full p-5">
+      <div id="resetStep1">
+        <h3 class="font-bold text-base text-stone-900 mb-1.5">Сбросить весь прогресс?</h3>
+        <p class="text-xs sm:text-sm text-stone-600 mb-4">Вы действительно хотите удалить статистику по дням, пройденные билеты, ошибки, чек-листы и индивидуальный план?</p>
+        <div class="flex items-center justify-end gap-2">
+          <button id="cancelResetBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:bg-stone-100">Отмена</button>
+          <button id="resetToStep2Btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-100 text-rose-800 hover:bg-rose-200">Да, продолжить</button>
+        </div>
+      </div>
+      <div id="resetStep2" class="hidden">
+        <h3 class="font-bold text-base text-rose-700 mb-1.5">Точное подтверждение</h3>
+        <p class="text-xs sm:text-sm text-stone-600 mb-3">Это действие нельзя отменить. Поставьте галочку ниже, чтобы точно всё обнулить:</p>
+        <label class="flex items-center gap-2 text-xs font-medium text-stone-800 mb-4 cursor-pointer select-none">
+          <input id="confirmResetCheckbox" type="checkbox" class="rounded border-stone-300 text-rose-600 focus:ring-rose-500" />
+          <span>Я понимаю, что весь мой прогресс сбросится</span>
+        </label>
+        <div class="flex items-center justify-end gap-2">
+          <button id="cancelResetBtn2" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:bg-stone-100">Отмена</button>
+          <button id="confirmResetFinalBtn" type="button" disabled class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-40">Обнулить всё</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Telegram Mini App SDK ---
+    try {
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      }
+    } catch (e) {}
+
+    // --- Date Helpers ---
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDateRu(iso) {
+      if (!iso) return '—';
+      const [y, m, d] = iso.split('-');
+      return `${d}.${m}.${y}`;
+    }
+
+    function formatTimeSec(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    // --- Gentle Web Audio Feedback ---
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        if (type === 'tap') {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.05);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.06);
+        } else if (type === 'correct') {
+          [523.25, 659.25, 783.99].forEach((f, i) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.07;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.1, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.25);
+          });
+        } else if (type === 'wrong') {
+          [260, 220].forEach((f, i) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'sine';
+            const t = now + i * 0.1;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.07, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.16);
+          });
+        } else if (type === 'win') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.085;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.35);
+          });
+        }
+      } catch (e) {}
+    }
+
+    // --- SVG Diagrams ---
+    const DIAGRAMS = {
+      roundabout: `<svg viewBox="0 0 320 165" class="w-full max-w-md mx-auto rounded-xl border border-stone-200 bg-stone-100"><rect width="320" height="165" fill="#e7e5e4"/><rect x="132" y="0" width="56" height="165" fill="#57534e"/><rect x="0" y="55" width="320" height="55" fill="#57534e"/><circle cx="160" cy="82" r="48" fill="#57534e"/><circle cx="160" cy="82" r="22" fill="#86efac" stroke="#fff" stroke-width="2"/><circle cx="118" cy="138" r="10" fill="#2563eb" stroke="#fff" stroke-width="1.5"/><text x="118" y="141" text-anchor="middle" font-size="9" fill="#fff" font-weight="bold">↻</text><rect x="118" y="65" width="22" height="12" rx="3" transform="rotate(55 129 71)" fill="#10b981" stroke="#fff" stroke-width="1.5"/><rect x="166" y="128" width="14" height="24" rx="3" fill="#be185d" stroke="#fff" stroke-width="1.5"/><text x="160" y="16" text-anchor="middle" font-size="10" fill="#fff" font-weight="bold">Круг: зелёный ГЛАВНЫЙ, розовый уступает</text></svg>`,
+      leftTurnTram: `<svg viewBox="0 0 320 165" class="w-full max-w-md mx-auto rounded-xl border border-stone-200 bg-stone-100"><rect width="320" height="165" fill="#e7e5e4"/><rect x="100" y="0" width="120" height="165" fill="#57534e"/><rect x="0" y="54" width="320" height="58" fill="#57534e"/><line x1="154" y1="0" x2="154" y2="165" stroke="#cbd5e1" stroke-width="2"/><line x1="166" y1="0" x2="166" y2="165" stroke="#cbd5e1" stroke-width="2"/><rect x="150" y="18" width="20" height="36" rx="4" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/><path d="M160 56 V92" stroke="#f59e0b" stroke-width="3"/><polygon points="160,96 155,88 165,88" fill="#f59e0b"/><rect x="182" y="118" width="16" height="26" rx="3" fill="#be185d" stroke="#fff" stroke-width="1.5"/><path d="M190 116 Q188 82 110 72" fill="none" stroke="#be185d" stroke-width="2.5" stroke-dasharray="4,2"/><text x="160" y="157" text-anchor="middle" font-size="10" fill="#fff" font-weight="bold">Оба на главной → Трамвай едет первым!</text></svg>`,
+      crosswalk5m: `<svg viewBox="0 0 320 145" class="w-full max-w-md mx-auto rounded-xl border border-stone-200"><rect width="320" height="145" fill="#57534e"/><rect x="0" y="0" width="320" height="22" fill="#d6d3d1"/><rect x="0" y="123" width="320" height="22" fill="#d6d3d1"/><rect x="140" y="28" width="40" height="10" fill="#fff"/><rect x="140" y="46" width="40" height="10" fill="#fff"/><rect x="140" y="64" width="40" height="10" fill="#fff"/><rect x="140" y="82" width="40" height="10" fill="#fff"/><rect x="140" y="100" width="40" height="10" fill="#fff"/><rect x="65" y="84" width="75" height="34" fill="#ef4444" fill-opacity="0.35" stroke="#ef4444" stroke-dasharray="3,2"/><text x="102" y="105" text-anchor="middle" font-size="10" fill="#fecaca" font-weight="bold">5 м НЕЛЬЗЯ</text><rect x="192" y="92" width="38" height="20" rx="4" fill="#10b981" stroke="#fff" stroke-width="1.5"/><text x="211" y="84" text-anchor="middle" font-size="10" fill="#a7f3d0" font-weight="bold">ЗА зеброй МОЖНО ✓</text></svg>`,
+      overtakeVsPass: `<svg viewBox="0 0 320 145" class="w-full max-w-md mx-auto rounded-xl border border-stone-200"><rect width="320" height="145" fill="#57534e"/><line x1="0" y1="72" x2="320" y2="72" stroke="#facc15" stroke-width="3" stroke-dasharray="10,6"/><line x1="0" y1="108" x2="320" y2="108" stroke="#fff" stroke-width="1.5" stroke-dasharray="6,6"/><rect x="145" y="114" width="34" height="18" rx="3" fill="#94a3b8" stroke="#fff"/><path d="M80 123 C110 123, 115 44, 160 44 C205 44, 215 123, 250 123" fill="none" stroke="#ef4444" stroke-width="3"/><text x="160" y="30" text-anchor="middle" font-size="10" fill="#fecaca" font-weight="bold">ОБГОН (встречка — строгие запреты)</text><path d="M80 90 H250" fill="none" stroke="#10b981" stroke-width="3"/><text x="165" y="85" text-anchor="middle" font-size="10" fill="#a7f3d0" font-weight="bold">ОПЕРЕЖЕНИЕ (своя полоса →)</text></svg>`,
+      gearboxH: `<svg viewBox="0 0 280 135" class="w-full max-w-xs mx-auto rounded-xl border border-plum-200 bg-blush/50 p-2"><line x1="70" y1="35" x2="70" y2="100" stroke="#9d174d" stroke-width="4" stroke-linecap="round"/><line x1="140" y1="35" x2="140" y2="100" stroke="#9d174d" stroke-width="4" stroke-linecap="round"/><line x1="210" y1="35" x2="210" y2="100" stroke="#9d174d" stroke-width="4" stroke-linecap="round"/><line x1="70" y1="68" x2="210" y2="68" stroke="#9d174d" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="30" r="12" fill="#9d174d"/><text x="70" y="34" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">1</text><circle cx="70" cy="105" r="12" fill="#9d174d"/><text x="70" y="109" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">2</text><circle cx="140" cy="30" r="12" fill="#9d174d"/><text x="140" y="34" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">3</text><circle cx="140" cy="105" r="12" fill="#9d174d"/><text x="140" y="109" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">4</text><circle cx="210" cy="30" r="12" fill="#9d174d"/><text x="210" y="34" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">5</text><circle cx="210" cy="105" r="12" fill="#be185d"/><text x="210" y="109" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">R</text><text x="140" y="62" text-anchor="middle" font-size="9" fill="#831843" font-weight="bold">НЕЙТРАЛЬ</text></svg>`
+    };
+
+    // --- 7 Visual Lessons ---
+    const TOPICS = [
+      {
+        id: 'cockpit', number: 'Урок 1', duration: '~4 мин', icon: '🪞',
+        title: 'Первый раз за рулём: посадка, зеркала и МКПП/АКПП',
+        subtitle: 'Что делать, когда инструктор посадил вас в машину категории B.',
+        steps: [
+          {
+            badge: 'Шаг 1 из 3 • Ритуал старта',
+            title: '5 шагов до поворота ключа',
+            botIntro: 'Не спешите трогаться по команде «Поехали!». Сначала настройте машину под себя:',
+            cards: [
+              { title: '1. Кресло, руль и педали', text: 'Педаль выжимается в пол чуть согнутой ногой; вытянутые запястья ложатся на верх руля; подголовник на уровне затылка. Правая нога — газ и тормоз, левая — только сцепление (на АКПП отдыхает!).' },
+              { title: '2. Зеркала (убираем «мёртвые зоны»)', text: 'В салонном — вся рамка заднего стекла. В боковых — лишь ~1/5 ручек ваших дверей, остальное — соседняя полоса и горизонт. Перед перестроением всегда бросайте быстрый взгляд через плечо!' },
+              { title: '3. Ремень, ручник, свет, поворотник', text: 'Ремень — через середину плеча и тазовые кости (не по шее и не по животу). Снимите ручник (-3 балла за забытый, -4 за ремень!). Поворотник включаем за 3–5 сек до манёвра.' }
+            ],
+            recall: { q: 'Что должно быть видно в боковом зеркале?', a: 'Лишь край ручек ваших дверей (~1/5 кадра), а остальное — соседняя полоса.' }
+          },
+          {
+            badge: 'Шаг 2 из 3 • МКПП и АКПП',
+            title: 'Как работают механика и автомат на категории B',
+            botIntro: 'Низкая передача даёт силу для старта, а высокие — тихую и экономичную скорость:',
+            diagram: DIAGRAMS.gearboxH,
+            cards: [
+              { title: 'Механика (МКПП)', text: 'Выжали сцепление в пол → поставили 1-ю → плавно отпускаете до «точки схватывания», слегка добавляя газ. Ориентир: 1-я (0–20), 2-я (20–40), 3-я (40–60), 4-я (60–80), 5-я (80+). Заднюю (R) — только после полной остановки!' },
+              { title: 'Автомат (АКПП)', text: 'Левая нога не участвует! Режимы: P (паркинг), R (назад), N (нейтраль), D (вперёд). В D/R при отпускании тормоза машина плавно «ползёт». Переключение между P/R/D — только при полной остановке и нажатом тормозе!' }
+            ],
+            ruleBox: 'Если сдаёте экзамен на автомате — в правах будет отметка «AT» (только для АКПП). Сдав на механике, можно водить обе коробки.'
+          },
+          {
+            badge: 'Шаг 3 из 3 • Практика',
+            title: 'Частые страхи на первом выезде',
+            botIntro: 'Вот как спокойно реагировать на первые сложности:',
+            traps: [
+              { title: 'Заглохла на светофоре (МКПП)', desc: 'Выжмите сцепление+тормоз, спокойно заведите мотор, 1-я передача — едем. На экзамене это не провал!' },
+              { title: 'Левая нога на АКПП', desc: 'Никогда не жмите тормоз левой ногой — она привыкла к резкому выжиму. На коротком светофоре держите D + тормоз.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'signs', number: 'Урок 2', duration: '~3 мин', icon: '🛑',
+        title: 'Знаки и разметка: логика формы и цвета',
+        subtitle: 'Как читать незнакомый знак за 1 секунду.',
+        steps: [
+          {
+            badge: 'Шаг 1 из 3 • Геометрия',
+            title: 'Визуальный код дорожных знаков',
+            botIntro: 'Не нужно учить 300 знаков как словарь — смотрите на форму и цвет:',
+            cards: [
+              { title: 'Треугольник с красной каймой', text: 'Предупреждает заранее об опасности (в городе 50–100 м, за городом 150–300 м). Сам по себе ничего не запрещает.' },
+              { title: 'Круг с красной каймой', text: 'Запрет. «Движение запрещено» (3.2, белый круг) пускает жителей, работников и инвалидов; «Кирпич» (3.1) — почти никого (кроме маршрутных ТС).' },
+              { title: 'Синий круг', text: 'Предписывает единственный вариант направления на ближайшем пересечении проезжих частей.' }
+            ],
+            ruleBox: 'Иерархия: Регулировщик → Светофор → Знаки приоритета → Разметка. Временный жёлтый знак старше постоянного и любой разметки!'
+          },
+          {
+            badge: 'Шаг 2 из 3 • Исключения',
+            title: 'Зоны действия знаков 3.27–3.30',
+            botIntro: 'Эти моменты чаще всего проверяют в билетах:',
+            bullets: [
+              'Знак 3.27 «Остановка запрещена» действует только на свою сторону дороги до ближайшего перекрёстка, конца города или 3.31. <strong>Выезд со двора/АЗС перекрёстком не считается!</strong>',
+              'Жёлтая сплошная (1.4) = остановка запрещена; жёлтая прерывистая (1.10) = запрещена только стоянка.'
+            ]
+          },
+          {
+            badge: 'Шаг 3 из 3 • Ловушки',
+            title: 'Ловушки темы «Знаки»',
+            botIntro: 'Запомните:',
+            traps: [
+              { title: 'Разворот под «Поворот налево запрещён»', desc: 'Знак 3.18.2 запрещает ТОЛЬКО поворот налево — разворачиваться можно!' },
+              { title: 'Стрелка налево с левой полосы', desc: 'Автоматически разрешает и разворот (если нет отдельного запрета).' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'intersections', number: 'Урок 3', duration: '~4 мин', icon: '🚦',
+        title: 'Перекрёстки, трамваи и «помеха справа»',
+        subtitle: 'Схемы разъезда, круг и регулировщик за 5 секунд.',
+        steps: [
+          {
+            badge: 'Шаг 1 из 3 • Схема круга',
+            title: '3 шага для любого перекрёстка',
+            botIntro: '1) Есть ли светофор/регулировщик? (отменяют знаки приоритета!) → 2) Знаки приоритета → 3) Помеха справа.',
+            diagram: DIAGRAMS.roundabout,
+            ruleBox: 'На кругу (знак 4.3) без иных знаков приоритета — те, кто уже едет по кругу, ГЛАВНЫЕ.'
+          },
+          {
+            badge: 'Шаг 2 из 3 • Трамвай и регулировщик',
+            title: 'Когда трамвай уступает',
+            botIntro: 'Трамвай почти всегда прав в равных условиях, кроме 3 исключений:',
+            diagram: DIAGRAMS.leftTurnTram,
+            bullets: [
+              '<strong>Трамвай уступает:</strong> 1) выезд из депо; 2) доп. стрелка при основном красном; 3) трамвай на второстепенной дороге.',
+              '<strong>Регулировщик:</strong> правая рука вперёд — «палка в рот: правый поворот; влево: как королева (везде); вправо: стой».'
+            ]
+          },
+          {
+            badge: 'Шаг 3 из 3 • Ловушки',
+            title: 'Ошибки на перекрёстках',
+            botIntro: 'Частые потери баллов:',
+            traps: [
+              { title: 'Завершение манёвра', desc: 'Даже на свой зелёный обязаны дать закончить проезд машине или пешеходу, уже вышедшим на перекрёсток.' },
+              { title: 'Асфальт vs грунтовка', desc: 'Твёрдое покрытие всегда главная дорога по отношению к грунтовой.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'maneuvers', number: 'Урок 4', duration: '~3 мин', icon: '🚗',
+        title: 'Обгон, опережение, повороты и развороты',
+        subtitle: 'Разница со встречкой и запрещённые зоны.',
+        steps: [
+          {
+            badge: 'Шаг 1 из 3 • Схема',
+            title: 'Обгон vs Опережение',
+            botIntro: 'Обгон — всегда выезд на встречную полосу. Опережение — быстрее по попутной полосе:',
+            diagram: DIAGRAMS.overtakeVsPass,
+            ruleBox: 'Опережение в своей полосе разрешено даже на переходе, если соседние авто не тормозят перед пешеходами.'
+          },
+          {
+            badge: 'Шаг 2 из 3 • Запреты',
+            title: 'Где обгон, разворот и задний ход запрещены',
+            botIntro: 'Выучите эти зоны — здесь сразу ставят 7 баллов:',
+            bullets: [
+              '<strong>Обгон запрещён:</strong> регулируемые перекрёстки; нерегулируемые с второстепенной; пешеходные переходы; ж/д переезды и 100 м ДО них; мосты, эстакады, тоннели; конец подъёма и опасные повороты.',
+              '<strong>Задний ход запрещён:</strong> на перекрёстках и везде, где запрещён разворот.'
+            ]
+          },
+          {
+            badge: 'Шаг 3 из 3 • Ловушки',
+            title: 'Неочевидные манёвры',
+            botIntro: 'Обратите внимание:',
+            traps: [
+              { title: 'Поворот налево с трамвайных путей', desc: 'Если нет знаков «Движение по полосам» и пути на одном уровне с дорогой — поворачиваем ТОЛЬКО с них.' },
+              { title: 'Тихоход под знаком 3.20', desc: 'Обгонять можно только с треугольной наклейкой «Тихоходное ТС» (до 30 км/ч).' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'speed_parking', number: 'Урок 5', duration: '~3 мин', icon: '🅿️',
+        title: 'Скорость, стоянка и буксировка',
+        subtitle: 'Схема 5 м до перехода и точные лимиты.',
+        steps: [
+          {
+            badge: 'Шаг 1 из 3 • Схема',
+            title: '5 метров ДО перехода и «Остановка vs Стоянка»',
+            botIntro: 'Остановка — до 5 минут (или любая посадка/разгрузка). Стоянка — дольше 5 минут без них.',
+            diagram: DIAGRAMS.crosswalk5m,
+            ruleBox: 'Знак «Стоянка запрещена» (3.28) РАЗРЕШАЕТ остановку для высадки и разгрузки!'
+          },
+          {
+            badge: 'Шаг 2 из 3 • Цифры',
+            title: 'Скорости и метры категории B',
+            botIntro: 'Запоминаем:',
+            bullets: [
+              '<strong>Скорость:</strong> двор 20 / город 60 / трасса 90 / автомагистраль 110 км/ч. С прицепом за городом: 70 / 90. Буксировка: 50 км/ч везде.',
+              '<strong>Метры:</strong> 3 м до сплошной; 5 м до перекрёстка/перехода; 15 м от остановки; 50 м до ж/д переезда (стоянка запрещена, остановка можно).'
+            ]
+          },
+          {
+            badge: 'Шаг 3 из 3 • Ловушки',
+            title: 'Частые ошибки парковки',
+            botIntro: 'Проверьте себя:',
+            traps: [
+              { title: 'Парковка слева в городе', desc: 'На 2-полосной дороге без трамвайных путей (или односторонней) в городе можно парковаться слева! За городом — никогда.' },
+              { title: 'Гибкая сцепка', desc: 'Длина 4–6 м; в гололедицу и для 2-колёсных мотоциклов запрещена.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'tech_med', number: 'Урок 6', duration: '~4 мин', icon: '🩺',
+        title: 'Техническая часть и первая помощь',
+        subtitle: '5 поломок «ехать нельзя» и алгоритм 220н.',
+        steps: [
+          {
+            badge: 'Шаг 1 из 3 • Уровни поломок',
+            title: 'Запрещена эксплуатация vs Запрещено движение',
+            botIntro: 'С перегоревшей одной фарой днём или сломанным ручником доехать до сервиса можно. А с 5 поломками п. 2.3.1 — только эвакуатор:',
+            bullets: [
+              '1) Рабочие тормоза; 2) Рулевое управление; 3) Сцепное устройство (с прицепом); 4) Не горят фары и габариты в темноте/туман; 5) Водительский дворник в дождь/снег.'
+            ]
+          },
+          {
+            badge: 'Шаг 2 из 3 • Шины и медицина',
+            title: 'Требования к протектору и Приказ № 220н',
+            botIntro: 'Ключевые нормы:',
+            bullets: [
+              '<strong>Шины M1:</strong> остаток протектора <strong>1,6 мм</strong> (лето), <strong>4,0 мм</strong> (зима на снегу/льду).',
+              '<strong>Первая помощь:</strong> безопасность → информирование → обзорный осмотр ДО скорой (103/112) → кровотечение (прямое давление → повязка → жгут через ткань с запиской) → СЛР <strong>30:2</strong>.'
+            ]
+          },
+          {
+            badge: 'Шаг 3 из 3 • Ловушки',
+            title: 'Ошибки в медицине',
+            botIntro: 'Не забывайте:',
+            traps: [
+              { title: 'Извлечение из машины', desc: 'Только при угрозе пожара/воды или если нет дыхания и нужно делать СЛР на твёрдом полу.' },
+              { title: 'Жгут', desc: 'Не на голую кожу! Зимой до 30 мин, летом до 1 часа, записка со временем обязательна.' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'traps', number: 'Урок 7', duration: '~3 мин', icon: '🎯',
+        title: 'Экзамен 2026–2027 и ловушки ГАИ',
+        subtitle: 'Постановление № 508 и порог 7 штрафных баллов.',
+        steps: [
+          {
+            badge: 'Шаг 1 из 3 • Регламент',
+            title: 'Правила экзамена 2026–2027',
+            botIntro: 'Теория: 20 вопросов, 20 минут, до 2 ошибок в разных блоках (+5 доп. вопросов и +5 мин за ошибку; в доп. вопросах ошибаться нельзя).',
+            ruleBox: 'Практику назначают в течение 60 дней. За телефон/шпаргалки — аннулирование на 12 месяцев. С 1 марта 2027 г. — обязательная видеозапись теории.'
+          },
+          {
+            badge: 'Шаг 2 из 3 • Город',
+            title: 'Штрафные баллы в городе (порог 7)',
+            botIntro: 'За что сразу пересдача:',
+            bullets: [
+              '<strong>7 баллов:</strong> вмешательство инспектора, непропуск пешехода/ТС, встречка, красный свет, сплошная, превышение скорости, телефон.',
+              '<strong>4 балла:</strong> непристёгнутый ремень. <strong>3 балла:</strong> ручник или забытый поворотник.'
+            ]
+          },
+          {
+            badge: 'Шаг 3 из 3 • Уловки',
+            title: 'Провокации на экзамене',
+            botIntro: 'Спокойный ответ спасает:',
+            traps: [
+              { title: '«Остановитесь прямо здесь»', desc: 'Проверьте знак 3.27 и 5 м до перехода. Если нельзя — вежливо скажите и проедьте дальше.' },
+              { title: '«Быстрее поехали!»', desc: 'Сначала зеркала, кресло, ремень, ручник — потом старт!' }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // --- Structured Official PDD Theory Reference (mapped to pdd_800.json originalTopics) ---
+    const PDD_THEORY_REF = [
+      {
+        origTopic: 'Общие положения',
+        mappedId: 'traps',
+        summary: 'Базовые термины ПДД: вынужденная остановка (из-за поломки/состояния здоровья/опасности) vs преднамеренная, «уступить дорогу», «главная дорога», «недостаточная видимость» (<300 м из-за погоды) vs «ограниченная видимость» (из-за рельефа/поворота).',
+        mistakeTip: 'Чаще всего путают «недостаточную видимость» (туман, дождь, сумерки) и «ограниченную видимость» (гора, поворот, здание), а также прилегающую территорию с перекрёстком.'
+      },
+      {
+        origTopic: 'Дорожные знаки',
+        mappedId: 'signs',
+        summary: '8 групп знаков: предупреждающие (треугольник), приоритета (уникальные формы), запрещающие (красный круг), предписывающие (синий круг), особых предписаний, информационные, сервиса, таблички.',
+        mistakeTip: 'Зона действия 3.27–3.30 не прерывается выездами из дворов и АЗС. Знак «Поворот налево запрещён» разрешает разворот.'
+      },
+      {
+        origTopic: 'Дорожная разметка',
+        mappedId: 'signs',
+        summary: 'Белая (постоянная) и оранжевая (временная — главнее!). Сплошная 1.1 запрещает пересечение; 1.4 жёлтая — остановку; 1.10 жёлтая прерывистая — стоянку; 1.17 (зигзаг) — остановки маршрутных ТС.',
+        mistakeTip: 'Если временный знак противоречит разметке — подчиняемся знаку. Разметку 1.11 можно пересекать только со стороны прерывистой.'
+      },
+      {
+        origTopic: 'Проезд перекрестков',
+        mappedId: 'intersections',
+        summary: 'При работающем светофоре знаки приоритета не действуют! На равнозначном — помеха справа (при повороте налево встречный = справа). На кругу 4.3 без других знаков преимущество у тех, кто уже на кругу.',
+        mistakeTip: 'Не забывайте про правило «уступить завершающему манёвр» и про преимущество трамвая в равных условиях.'
+      },
+      {
+        origTopic: 'Сигналы светофора и регулировщика',
+        mappedId: 'intersections',
+        summary: 'Сочетание красный + доп. зелёная стрелка разрешает движение в направлении стрелки, но обязывает уступить ВСЕМ с других направлений. Мигающий жёлтый — перекрёсток нерегулируемый.',
+        mistakeTip: 'Жёстко заучите позу регулировщика «правая рука вытянута вперёд» — она даёт половину ошибок.'
+      },
+      {
+        origTopic: 'Начало движения, маневрирование',
+        mappedId: 'maneuvers',
+        summary: 'Поворот направо — из крайней правой в крайнюю правую. Налево — из крайней левой (или с попутных трамвайных путей при отсутствии знаков по полосам) в любую попутную полосу.',
+        mistakeTip: 'При перестроении уступает тот, кто перестраивается; при одновременном перестроении — уступает тот, кто слева (помеха справа).'
+      },
+      {
+        origTopic: 'Обгон, опережение, встречный разъезд',
+        mappedId: 'maneuvers',
+        summary: 'Обгон всегда связан с выездом на встречку. Запрещён на регулируемых перекрёстках, с второстепенной на нерегулируемых, на зебрах, на ж/д переездах и за 100 м ДО них, на мостах/тоннелях, в конце подъёма.',
+        mistakeTip: 'Опережение в своей попутной полосе (в том числе справа) на пешеходном переходе не запрещено, если перед ним никто не тормозит.'
+      },
+      {
+        origTopic: 'Остановка и стоянка',
+        mappedId: 'speed_parking',
+        summary: 'Остановка ≤5 мин (или посадка/разгрузка). 5 м перед переходом (ЗА ним можно!), 5 м до перекрёстка, 15 м от остановок, 50 м до ж/д переезда (стоянка нельзя, остановка можно), 3 м до сплошной.',
+        mistakeTip: 'В городе на дороге с 1 полосой в каждом направлении без трамвайных путей можно вставать на левой стороне.'
+      },
+      {
+        origTopic: 'Скорость движения',
+        mappedId: 'speed_parking',
+        summary: 'Легковые до 3,5 т: двор 20 / город 60 / за городом 90 / автомагистраль 110 км/ч. С прицепом вне города -20 км/ч (70/90). Буксировка 50 км/ч везде.',
+        mistakeTip: 'Помните про синий знак начала населённого пункта (5.25) — он НЕ снижает скорость до 60 км/ч (остаётся 90)!'
+      },
+      {
+        origTopic: 'Неисправности и условия допуска транспортных средств к эксплуатации',
+        mappedId: 'tech_med',
+        summary: 'Две градации: запрещена эксплуатация (доехать до ремонта можно) vs запрещено дальнейшее движение (п. 2.3.1 — 5 критических поломок). Протектор: 1,6 мм лето / 4,0 мм зима.',
+        mistakeTip: 'Сломанный ручник или одна перегоревшая фара днём — до сервиса ехать МОЖНО.'
+      },
+      {
+        origTopic: 'Оказание доврачебной медицинской помощи',
+        mappedId: 'tech_med',
+        summary: 'Актуальный порядок (Приказ № 220н): безопасность → обзорный осмотр до скорой → кровотечение (прямое давление → повязка → жгут через ткань с запиской) → СЛР 30:2.',
+        mistakeTip: 'Запрещено давать любые лекарства и вытаскивать пострадавшего без прямой угрозы жизни.'
+      },
+      {
+        origTopic: 'Ответственность водителя',
+        mappedId: 'traps',
+        summary: 'Виды ответственности: уголовная (тяжкий вред/смерть), административная (штрафы/лишение/арест) и гражданская (возмещение ущерба, ОСАГО).',
+        mistakeTip: 'За повторные грубые нарушения и пьяную езду наказание резко ужесточается — внимательно читайте «повторно» в вопросе.'
+      }
+    ];
+
+    const CITY_CHECKLIST = [
+      { id: 'c1', group: 'До запуска двигателя', text: 'Отрегулировала кресло (выжим до пола), руль (запястья сверху) и подголовник' },
+      { id: 'c2', group: 'До запуска двигателя', text: 'Настроила салонное зеркало (вся рамка стекла) и боковые (1/5 ручек дверей)' },
+      { id: 'c3', group: 'До запуска двигателя', text: 'Пристегнулась (ремень через плечо и таз) и проверила ремень инструктора' },
+      { id: 'c4', group: 'До запуска двигателя', text: 'Нейтраль/P + тормоз, сняла ручник, включила ближний свет' },
+      { id: 'c5', group: 'Первые 15 минут в потоке', text: 'Перестроение: зеркало → поворотник за 3–5 сек → взгляд через плечо' },
+      { id: 'c6', group: 'Первые 15 минут в потоке', text: 'Держу дистанцию 2 секунды до машины спереди' },
+      { id: 'c7', group: 'Первые 15 минут в потоке', text: 'На светофоре вижу задние колёса впереди стоящей машины' },
+      { id: 'c8', group: 'Сложные участки', text: 'Перед «зеброй» заранее переношу ногу на тормоз и сканирую края' },
+      { id: 'c9', group: 'Сложные участки', text: 'На круговом движении уступаю тем, кто уже на кругу' },
+      { id: 'c10', group: 'Сложные участки', text: 'Поворот налево: пропускаю встречных и пешеходов на пересекаемой дороге' },
+      { id: 'c11', group: 'Психология за рулём', text: 'Если заглохла — спокойно: сцепление+тормоз, завод, 1-я, еду' },
+      { id: 'c12', group: 'Психология за рулём', text: 'На «остановитесь здесь» проверяю знак 3.27 и 5 м до перехода/перекрёстка' }
+    ];
+
+    const PENALTY_ERRORS = [
+      { name: 'Не пристегнула ремень перед стартом', pts: 4 },
+      { name: 'Забыла снять с ручника', pts: 3 },
+      { name: 'Забыла поворотник перед манёвром', pts: 3 },
+      { name: 'Заглохла на старте / перекрёстке', pts: 1 },
+      { name: 'Не уступила пешеходу или машине', pts: 7 },
+      { name: 'Наезд на сплошную / встречка', pts: 7 },
+      { name: 'Вмешательство инструктора (тормоз)', pts: 7 }
+    ];
+
+    // Built-in starter questions (used before/if pdd_800.json isn't loaded yet)
+    const QUESTIONS = [
+      { id: 'qc1', ticket: 1, questionNum: 1, topicId: 'cockpit', isTrap: true, question: 'Как правильно настроить боковые зеркала перед началом движения?', options: ['Чтобы была видна вся задняя дверь', 'Чтобы в краю (~1/5) были видны только ручки ваших дверей, а остальное — соседняя полоса и горизонт', 'Чтобы вообще не видеть свой авто'], correct: 1, explanation: 'Ориентир по ручкам дверей на 1/5 кадра минимизирует «мёртвые зоны».', originalTopics: ['Безопасность движения и техника управления автомобилем'] },
+      { id: 'qc2', ticket: 1, questionNum: 2, topicId: 'cockpit', isTrap: false, question: 'Зачем на МКПП переключать передачи с 1-й на 2-ю, 3-ю и т.д.?', options: ['Чтобы не сломать рычаг', '1-я даёт тягу для старта; высокие передачи позволяют ехать быстро, тихо и экономично', 'Чтобы тормозить быстрее'], correct: 1, explanation: 'Аналогия с велосипедом: низкая передача для старта, высокие — для скорости и экономии.', originalTopics: ['Безопасность движения и техника управления автомобилем'] },
+      { id: 'qc3', ticket: 2, questionNum: 1, topicId: 'cockpit', isTrap: false, question: 'На АКПП переключение селектора из D в R выполняется:', options: ['Только после полной остановки при нажатом тормозе', 'На скорости до 5 км/ч', 'С выжимом левой ногой сцепления'], correct: 0, explanation: 'Переключать режимы P/R/D можно только при полной остановке и нажатом тормозе.', originalTopics: ['Безопасность движения и техника управления автомобилем'] },
+      { id: 'q1', ticket: 1, questionNum: 3, topicId: 'signs', isTrap: true, question: 'Знак 3.27 «Остановка запрещена». Через 30 м выезд из двора. Можно ли остановиться сразу за ним?', options: ['Да, выезд отменяет знак', 'Нет, выезд с прилегающей территории не считается перекрёстком', 'Да, если до 5 минут'], correct: 1, explanation: 'Выезды из дворов и АЗС не отменяют действие знака 3.27.', originalTopics: ['Дорожные знаки'] },
+      { id: 'q2', ticket: 2, questionNum: 2, topicId: 'signs', isTrap: true, question: 'Знак 3.18.2 «Поворот налево запрещён». Разрешено ли развернуться?', options: ['Запрещено', 'Только без встречных', 'Разрешено — знак запрещает только поворот налево'], correct: 2, explanation: 'Знак 3.18.2 запрещает только поворот налево, а разворот разрешает.', originalTopics: ['Дорожные знаки'] },
+      { id: 'q5', ticket: 1, questionNum: 4, topicId: 'intersections', isTrap: true, question: 'Светофор горит зелёным, но перед ним висит знак «Уступи дорогу». Ваши действия?', options: ['Уступить по знаку', 'Проехать на зелёный — работающий светофор отменяет знаки приоритета', 'Остановиться'], correct: 1, explanation: 'Работающий светофор полностью отключает знаки приоритета.', originalTopics: ['Проезд перекрестков'] },
+      { id: 'q6', ticket: 1, questionNum: 5, topicId: 'intersections', isTrap: false, diagram: DIAGRAMS.leftTurnTram, question: 'Вы на главной поворачиваете налево, навстречу по главной едет трамвай прямо. Кто уступает?', options: ['Вы уступаете трамваю', 'Трамвай уступает', 'Кто первый подъехал'], correct: 0, explanation: 'В равных условиях трамвай всегда имеет преимущество.', originalTopics: ['Проезд перекрестков'] },
+      { id: 'q7', ticket: 2, questionNum: 3, topicId: 'intersections', isTrap: true, diagram: DIAGRAMS.roundabout, question: 'Въезд на круг (знак 4.3) без других знаков приоритета. Кто уступает?', options: ['Авто на кругу', 'Вы уступаете автомобилю на кругу', 'Кто внутри'], correct: 1, explanation: 'При отсутствии иных знаков преимущество у тех, кто уже движется по кругу.', originalTopics: ['Проезд перекрестков'] },
+      { id: 'q9', ticket: 1, questionNum: 6, topicId: 'maneuvers', isTrap: true, diagram: DIAGRAMS.overtakeVsPass, question: 'На 3-полосной дороге перед переходом грузовик в левой полосе едет медленно. Можно ли опередить его справа?', options: ['Нет, запрещено', 'Да, если он не тормозит и нет пешеходов — это опережение', 'Нет, справа нельзя'], correct: 1, explanation: 'Опережение в своей попутной полосе на переходе разрешено, если никто не тормозит перед пешеходами.', originalTopics: ['Обгон, опережение, встречный разъезд'] },
+      { id: 'q13', ticket: 1, questionNum: 7, topicId: 'speed_parking', isTrap: true, diagram: DIAGRAMS.crosswalk5m, question: 'Вы припарковались сразу ЗА пешеходным переходом в 2 м от него. Это нарушение?', options: ['Да, нужно 5 м с обеих сторон', 'Нет, 5 м нужно соблюдать только ПЕРЕД переходом', 'Только на двусторонней'], correct: 1, explanation: 'Правило 5 метров действует только перед переходом.', originalTopics: ['Остановка и стоянка'] },
+      { id: 'q15', ticket: 2, questionNum: 4, topicId: 'speed_parking', isTrap: true, question: 'Под знаком «Стоянка запрещена» вы разгружаете вещи 12 минут. Это нарушение?', options: ['Да', 'Нет, погрузка/разгрузка — это остановка независимо от времени', 'Только днём'], correct: 1, explanation: 'Знак «Стоянка запрещена» (3.28) остановку разрешает.', originalTopics: ['Остановка и стоянка'] },
+      { id: 'q17', ticket: 1, questionNum: 8, topicId: 'tech_med', isTrap: true, question: 'В солнечный день перегорела левая фара (правая горит). Можно ли доехать до сервиса?', options: ['Нет, запрещено вообще', 'Да, до места ремонта разрешено', 'Только с аварийкой'], correct: 1, explanation: 'Дальнейшее движение запрещено только в темноте/тумане при негорящих фарах и габаритах.', originalTopics: ['Неисправности и условия допуска транспортных средств к эксплуатации'] },
+      { id: 'q19', ticket: 2, questionNum: 5, topicId: 'tech_med', isTrap: true, question: 'По Приказу № 220н, что сделать при наружном кровотечении в первую очередь?', options: ['Сразу жгут на голую кожу', 'Прямое давление на рану', 'Промыть йодом'], correct: 1, explanation: 'Сначала прямое давление на рану, затем давящая повязка; жгут — крайняя мера.', originalTopics: ['Оказание доврачебной медицинской помощи'] },
+      { id: 'q21', ticket: 1, questionNum: 9, topicId: 'traps', isTrap: true, question: 'На практике поехали без ремня. Сколько штрафных баллов?', options: ['7 баллов', '4 балла', 'Предупреждение'], correct: 1, explanation: 'Непристёгнутый ремень — 4 балла (порог пересдачи 7).', originalTopics: ['Ответственность водителя'] },
+      { id: 'q23', ticket: 2, questionNum: 6, topicId: 'traps', isTrap: true, question: 'По правилам 2026–2027 за телефон/шпаргалку на экзамене грозит:', options: ['Устное замечание', 'Аннулирование на 12 месяцев', 'Штраф 500 ₽'], correct: 1, explanation: 'По Постановлению № 508 результат аннулируют с запретом пересдачи на 12 месяцев.', originalTopics: ['Ответственность водителя'] },
+      { id: 'q24', ticket: 1, questionNum: 10, topicId: 'traps', isTrap: true, question: 'При повороте направо пешеход переходит дорогу, куда вы поворачиваете, без зебры. Уступать?', options: ['Нет', 'Да, обязательно', 'Только если он на середине'], correct: 1, explanation: 'По п. 13.1 ПДД при повороте всегда уступаем пешеходам на пересекаемой проезжей части.', originalTopics: ['Общие положения'] }
+    ];
+
+    const STORAGE_KEY = 'avtobot_pdd_v4';
+
+    let state = {
+      activeTopicId: 'cockpit',
+      mode: 'plan', // 'plan' | 'analytics' | 'tickets' | 'theory_topics' | 'checklist' | 'lesson' | 'quiz' | 'blitz' | 'mistakes' | 'ticket_quiz' | 'by_number' | 'marathon' | 'topic_practice' | 'exam'
+      lessonStep: 0,
+      recallRevealed: false,
+      quizIndex: 0,
+      quizLabel: '',
+      selectedOption: null,
+      answered: false,
+      sessionCorrect: 0,
+      sessionTotal: 0,
+      sessionElapsedSec: 0,
+      quizFinished: false,
+      examTimeLeft: 1200,
+      examErrors: 0,
+      examBlockErrors: {},
+      examExtraAdded: 0,
+      examInExtra: false,
+      examQuestions: [],
+      examHistory: [], // [{ date, passed, correct, total, errors, timeSec }]
+      marathonIndex: 0,
+      activeTicketNum: null,
+      activeQuestionNum: 1,
+      activeOrigTopic: '',
+      streak: 0,
+      soundEnabled: true,
+      topicProgress: {},
+      // Rich stats
+      firstVisitDate: getTodayStr(),
+      lastVisitDate: getTodayStr(),
+      storiesShownForDate: '',
+      dailyLog: {}, // { 'YYYY-MM-DD': { answered, correct, wrong, timeSec, mistakeDetails: [{ id, chosen, correct, date }] } }
+      topicStats: {}, // { [origTopic]: { answered, correct } }
+      mistakeDetails: {}, // { [qId]: { id, chosen, correct, date, count } }
+      mistakeIds: [],
+      solvedTickets: [],
+      checklistDone: [],
+      penaltySelected: [],
+      customQuestions: [],
+      customDbStatus: '',
+      autoLoadTried: false,
+      // Study Plan
+      studyProfile: null, // { weeks: 8, minsPerDay: 20, gearbox: 'MT', level: 'zero', createdDate: '...' }
+      planDoneDays: [], // array of day numbers completed
+      showPlanQuiz: false
+    };
+
+    let sessionTimerId = null;
+
+    function stopTimers() {
+      if (sessionTimerId) {
+        clearInterval(sessionTimerId);
+        sessionTimerId = null;
+      }
+    }
+
+    function startSessionTimer() {
+      stopTimers();
+      sessionTimerId = setInterval(() => {
+        if (state.quizFinished) { stopTimers(); return; }
+        const today = getTodayStr();
+        ensureDayLog(today);
+        if (state.mode === 'exam') {
+          state.examTimeLeft--;
+          state.sessionElapsedSec++;
+          state.dailyLog[today].timeSec = (state.dailyLog[today].timeSec || 0) + 1;
+          if (state.examTimeLeft <= 0) {
+            state.examTimeLeft = 0;
+            state.quizFinished = true;
+            stopTimers();
+            saveState();
+            renderAll();
+            return;
+          }
+        } else if (['quiz','blitz','mistakes','ticket_quiz','by_number','marathon','topic_practice'].includes(state.mode)) {
+          state.sessionElapsedSec++;
+          state.dailyLog[today].timeSec = (state.dailyLog[today].timeSec || 0) + 1;
+        } else {
+          stopTimers();
+          return;
+        }
+        const timerEl = document.getElementById('liveTimerText');
+        if (timerEl) {
+          timerEl.textContent = state.mode === 'exam' ? `⏱ ${formatTimeSec(state.examTimeLeft)}` : `⏱ ${formatTimeSec(state.sessionElapsedSec)}`;
+        }
+        if (state.sessionElapsedSec % 10 === 0) saveState();
+      }, 1000);
+    }
+
+    function ensureDayLog(dateStr) {
+      if (!state.dailyLog[dateStr]) {
+        state.dailyLog[dateStr] = { answered: 0, correct: 0, wrong: 0, timeSec: 0, mistakeDetails: [] };
+      }
+    }
+
+    function loadState() {
+      const today = getTodayStr();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state = {
+              ...state,
+              ...parsed,
+              selectedOption: null,
+              answered: false,
+              quizFinished: false,
+              quizIndex: 0,
+              sessionCorrect: 0,
+              sessionElapsedSec: 0,
+              recallRevealed: false
+            };
+          }
+        }
+      } catch (e) {}
+      if (!state.firstVisitDate) state.firstVisitDate = today;
+      ensureDayLog(today);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          activeTopicId: state.activeTopicId,
+          streak: state.streak,
+          soundEnabled: state.soundEnabled,
+          topicProgress: state.topicProgress,
+          firstVisitDate: state.firstVisitDate,
+          lastVisitDate: state.lastVisitDate,
+          storiesShownForDate: state.storiesShownForDate,
+          dailyLog: state.dailyLog,
+          topicStats: state.topicStats,
+          mistakeDetails: state.mistakeDetails,
+          mistakeIds: state.mistakeIds,
+          solvedTickets: state.solvedTickets,
+          checklistDone: state.checklistDone,
+          marathonIndex: state.marathonIndex,
+          examHistory: state.examHistory,
+          studyProfile: state.studyProfile,
+          planDoneDays: state.planDoneDays,
+          customQuestions: state.customQuestions
+        }));
+      } catch (e) {}
+    }
+
+    // Silent auto-load of ./pdd_800.json when hosted on GitHub Pages / VPS
+    async function tryAutoLoadDb() {
+      if (state.autoLoadTried || state.customQuestions.length >= 400) return;
+      state.autoLoadTried = true;
+      try {
+        const resp = await fetch('./pdd_800.json');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length >= 40) {
+          importParsedQuestions(data, 'автозагрузка pdd_800.json', true);
+        }
+      } catch (e) {
+        // Expected in local preview / Canvas without adjacent file
+      }
+    }
+
+    function getAllQuestions() {
+      if (Array.isArray(state.customQuestions) && state.customQuestions.length > 0) {
+        return state.customQuestions;
+      }
+      return QUESTIONS;
+    }
+
+    function importParsedQuestions(arr, sourceLabel, silent = false) {
+      if (!Array.isArray(arr)) throw new Error('JSON должен быть массивом объектов [...]');
+      const valid = [];
+      arr.forEach((item, idx) => {
+        if (item && typeof item.question === 'string' && Array.isArray(item.options) && item.options.length >= 2 && typeof item.correct === 'number') {
+          valid.push({
+            id: String(item.id || ('custom_' + idx)),
+            ticket: item.ticket ? Number(item.ticket) : (Math.floor(idx / 20) + 1),
+            questionNum: item.questionNum ? Number(item.questionNum) : ((idx % 20) + 1),
+            topicId: item.topicId || 'traps',
+            isTrap: Boolean(item.isTrap),
+            question: item.question,
+            options: item.options,
+            correct: item.correct,
+            explanation: item.explanation || 'Правильный ответ из загруженной базы.',
+            image: typeof item.image === 'string' && (item.image.startsWith('https://') || item.image.startsWith('./images/') || item.image.startsWith('images/')) ? item.image : '',
+            originalTopics: Array.isArray(item.originalTopics) ? item.originalTopics : []
+          });
+        }
+      });
+      if (!valid.length) throw new Error('Не найдено ни одного корректного вопроса.');
+      state.customQuestions = valid;
+      state.customDbStatus = `✅ Загружено вопросов: ${valid.length} (${sourceLabel}).`;
+      if (!silent) playSound('correct');
+      saveState();
+      renderAll();
+    }
+
+    function calcExamProbability() {
+      const days = Object.values(state.dailyLog);
+      const totalAns = days.reduce((s, d) => s + (d.answered || 0), 0);
+      const totalCor = days.reduce((s, d) => s + (d.correct || 0), 0);
+      if (totalAns === 0) return 0;
+      const accuracy = totalCor / totalAns; // 0..1
+      const coverage = Math.min(1, totalAns / Math.min(800, Math.max(40, getAllQuestions().length)));
+      const examBonus = state.examHistory.slice(-3).some(e => e.passed) ? 0.1 : 0;
+      const raw = (accuracy * 0.7 + coverage * 0.25 + examBonus) * 100;
+      return Math.min(99, Math.max(0, Math.round(raw)));
+    }
+
+    function getActiveQuizQuestions() {
+      const all = getAllQuestions();
+      if (state.mode === 'blitz') {
+        const traps = QUESTIONS.filter(q => q.isTrap);
+        return traps;
+      }
+      if (state.mode === 'mistakes') return all.filter(q => state.mistakeIds.includes(q.id));
+      if (state.mode === 'exam') return state.examQuestions;
+      if (state.mode === 'ticket_quiz' && state.activeTicketNum) return all.filter(q => Number(q.ticket) === state.activeTicketNum);
+      if (state.mode === 'by_number') return all.filter(q => Number(q.questionNum) === state.activeQuestionNum);
+      if (state.mode === 'marathon') return all;
+      if (state.mode === 'topic_practice' && state.activeOrigTopic) {
+        return all.filter(q => (q.originalTopics || []).includes(state.activeOrigTopic) || q.topicId === state.activeOrigTopic);
+      }
+      return QUESTIONS.filter(q => q.topicId === state.activeTopicId);
+    }
+
+    function buildStudyPlan() {
+      const prof = state.studyProfile || { weeks: 8, minsPerDay: 20, gearbox: 'MT', level: 'zero' };
+      const totalDays = Math.max(7, prof.weeks * 7);
+      const ticketsPerDay = prof.weeks <= 2 ? 4 : (prof.weeks <= 4 ? 2 : 1);
+      const plan = [];
+      for (let day = 1; day <= totalDays; day++) {
+        let title = '', desc = '', action = null;
+        if (day === 1) {
+          title = 'Старт: посадка, зеркала и ' + (prof.gearbox === 'AT' ? 'АКПП' : 'МКПП');
+          desc = 'Урок 1 (~' + prof.minsPerDay + ' мин) + мини-тест';
+          action = { type: 'lesson', id: 'cockpit' };
+        } else if (day <= 7) {
+          const t = TOPICS[Math.min(day - 1, TOPICS.length - 1)];
+          title = `${t.number}: ${t.title}`;
+          desc = `Разбор логики + тест (~${prof.minsPerDay} мин)`;
+          action = { type: 'lesson', id: t.id };
+        } else if (day <= totalDays - 7) {
+          const ticketStart = ((day - 8) * ticketsPerDay) % 40 + 1;
+          const ticketEnd = Math.min(40, ticketStart + ticketsPerDay - 1);
+          if (day % 5 === 0) {
+            title = 'День повторения ошибок и блиц';
+            desc = 'Работа над ошибками + 10–15 вопросов из слабых тем';
+            action = { type: 'mistakes' };
+          } else {
+            title = ticketStart === ticketEnd ? `Билет №${ticketStart}` : `Билеты №${ticketStart}–${ticketEnd}`;
+            desc = `Решаем на таймере, разбираем каждую ошибку`;
+            action = { type: 'ticket', num: ticketStart };
+          }
+        } else if (day < totalDays) {
+          title = 'Репетиция экзамена ГАИ (20 мин)';
+          desc = 'Пробный экзамен с таймером и +5 доп. вопросами за ошибку';
+          action = { type: 'exam' };
+        } else {
+          title = 'Финал: чек-лист города и спокойный повтор';
+          desc = 'Чек-лист выезда + просмотр шпаргалки цифр';
+          action = { type: 'checklist' };
+        }
+        plan.push({ day, title, desc, action });
+      }
+      return plan;
+    }
+
+    function autoCompletePlanDay(actionType, refVal = null) {
+      const plan = buildStudyPlan();
+      let changed = false;
+      const curDay = getCurrentPlanDay();
+      plan.forEach(item => {
+        if (!item.action || state.planDoneDays.includes(item.day)) return;
+        const a = item.action;
+        const match =
+          (actionType === 'lesson' && a.type === 'lesson' && a.id === refVal) ||
+          (actionType === 'ticket' && a.type === 'ticket' && (a.num === refVal || item.day === curDay)) ||
+          (actionType === 'mistakes' && a.type === 'mistakes' && item.day <= curDay) ||
+          (actionType === 'exam' && a.type === 'exam' && item.day <= curDay) ||
+          (actionType === 'checklist' && a.type === 'checklist');
+        if (match) {
+          state.planDoneDays.push(item.day);
+          changed = true;
+        }
+      });
+      if (changed) saveState();
+    }
+
+    function getCurrentPlanDay() {
+      const start = new Date(state.firstVisitDate + 'T00:00:00');
+      const now = new Date(getTodayStr() + 'T00:00:00');
+      const diff = Math.floor((now - start) / 86400000);
+      return Math.max(1, diff + 1);
+    }
+
+    // --- UI Updates ---
+    function updateChrome() {
+      const completedCount = TOPICS.filter(t => {
+        const p = state.topicProgress[t.id];
+        return p && p.bestScore >= Math.ceil((p.total || 1) * 0.7);
+      }).length;
+      const pct = Math.round((completedCount / TOPICS.length) * 100);
+      const chance = calcExamProbability();
+
+      document.getElementById('sidebarProgressBar').style.width = pct + '%';
+      document.getElementById('sidebarTopicsCount').textContent = `${completedCount} / ${TOPICS.length}`;
+      document.getElementById('sidebarDbCount').textContent = getAllQuestions().length;
+      document.getElementById('streakCount').textContent = state.streak;
+      document.getElementById('mistakesCountBadge').textContent = state.mistakeIds.length;
+      document.getElementById('checklistProgressBadge').textContent = `${state.checklistDone.length}/${CITY_CHECKLIST.length}`;
+      document.getElementById('sidebarTicketsBadge').textContent = `${state.solvedTickets.length}/40`;
+      document.getElementById('headerChanceText').textContent = `${chance}%`;
+      document.getElementById('sidebarChanceBadge').textContent = `${chance}%`;
+      document.getElementById('planDayBadge').textContent = `День ${getCurrentPlanDay()}`;
+      document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+    }
+
+    function renderSidebar() {
+      const navMap = [
+        ['planNavBtn', state.mode === 'plan'],
+        ['analyticsNavBtn', state.mode === 'analytics'],
+        ['ticketsNavBtn', ['tickets','exam','ticket_quiz','by_number','marathon'].includes(state.mode)],
+        ['theoryTopicsNavBtn', ['theory_topics','topic_practice'].includes(state.mode)],
+        ['cityChecklistNavBtn', state.mode === 'checklist']
+      ];
+      navMap.forEach(([id, active]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = `w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+          active ? 'bg-plum-50 border-plum-300 text-plum-900' : 'bg-white border-stone-200 text-stone-800 hover:bg-stone-50'
+        }`;
+      });
+
+      const container = document.getElementById('topicList');
+      container.innerHTML = TOPICS.map(t => {
+        const isActive = (state.mode === 'lesson' || state.mode === 'quiz') && state.activeTopicId === t.id;
+        const p = state.topicProgress[t.id] || { lessonRead: false, bestScore: 0, total: 2 };
+        const isMastered = p.bestScore >= Math.ceil((p.total || 2) * 0.7);
+        return `
+          <button type="button" data-topic="${t.id}" class="topic-nav-btn w-full text-left px-3 py-2 rounded-xl border transition flex items-center gap-2.5 ${
+            isActive ? 'bg-plum-50 border-plum-200' : 'bg-white border-transparent hover:bg-stone-50'
+          }">
+            <span class="text-base leading-none">${t.icon}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold uppercase ${isActive ? 'text-plum-700' : 'text-stone-400'}">${t.number}</span>
+                ${isMastered ? '<span class="text-[10px] font-bold text-sage-700">✓</span>' : ''}
+              </div>
+              <div class="text-xs font-semibold text-stone-900 truncate">${t.title}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.topic-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopTimers();
+          playSound('tap');
+          state.activeTopicId = btn.dataset.topic;
+          state.mode = 'lesson';
+          state.lessonStep = 0;
+          state.recallRevealed = false;
+          closeMobileSidebar();
+          renderAll();
+        });
+      });
+    }
+
+    function renderHeader() {
+      const badgeEl = document.getElementById('topicBadge');
+      const timeEl = document.getElementById('topicTimeBadge');
+      const statusEl = document.getElementById('topicStatusBadge');
+      const titleEl = document.getElementById('topicTitle');
+      const subEl = document.getElementById('topicSubtitle');
+      const modeTabsEl = document.getElementById('modeTabs');
+      const tabLesson = document.getElementById('tabLesson');
+      const tabQuiz = document.getElementById('tabQuiz');
+
+      modeTabsEl.classList.add('hidden');
+      timeEl.innerHTML = `<span id="liveTimerText">⏱ ~3 мин</span>`;
+
+      if (state.mode === 'plan') {
+        badgeEl.textContent = `День ${getCurrentPlanDay()}`;
+        timeEl.textContent = state.studyProfile ? `${state.studyProfile.minsPerDay} мин/день` : 'Базовый план (8 нед)';
+        statusEl.textContent = `Выполнено дней: ${state.planDoneDays.length}`;
+        titleEl.textContent = 'Персональный план подготовки к экзамену';
+        subEl.textContent = 'Пошаговый маршрут на сегодня, завтра и далее — можно пересчитать под свой график в любой момент.';
+      } else if (state.mode === 'analytics') {
+        badgeEl.textContent = 'Статистика';
+        timeEl.textContent = `С ${formatDateRu(state.firstVisitDate)}`;
+        statusEl.textContent = `Шанс сдачи: ${calcExamProbability()}%`;
+        titleEl.textContent = 'Аналитика прогресса по дням и темам';
+        subEl.textContent = 'Честные данные с самого первого дня без сбросов.';
+      } else if (state.mode === 'tickets') {
+        badgeEl.textContent = 'Режимы решения';
+        timeEl.textContent = `База: ${getAllQuestions().length} вопр.`;
+        statusEl.textContent = `Билеты: ${state.solvedTickets.length}/40`;
+        titleEl.textContent = '40 билетов, по номерам, марафон 800 и экзамен ГАИ';
+        subEl.textContent = 'Выбирайте любой формат тренировки или загрузите JSON-файл базы.';
+      } else if (state.mode === 'theory_topics') {
+        badgeEl.textContent = 'Справочник ПДД';
+        timeEl.textContent = `${PDD_THEORY_REF.length} тем`;
+        statusEl.textContent = 'Теория + практика';
+        titleEl.textContent = 'Полная теория ПДД и практика по темам';
+        subEl.textContent = 'Читайте суть и частые ловушки каждой темы — и сразу решайте все её вопросы.';
+      } else if (state.mode === 'checklist') {
+        badgeEl.textContent = 'Практика в городе';
+        timeEl.textContent = 'Категория B';
+        statusEl.textContent = `${state.checklistDone.length}/${CITY_CHECKLIST.length}`;
+        titleEl.textContent = 'Чек-листы выезда в город и калькулятор 7 баллов';
+        subEl.textContent = 'Контроль готовности перед уроками с инструктором и экзаменом.';
+      } else if (['exam','quiz','blitz','mistakes','ticket_quiz','by_number','marathon','topic_practice'].includes(state.mode)) {
+        const isExam = state.mode === 'exam';
+        badgeEl.textContent = isExam ? (state.examInExtra ? 'Доп. вопросы!' : 'Экзамен ГАИ') : 'Тренировка';
+        timeEl.innerHTML = `<span id="liveTimerText">⏱ ${formatTimeSec(isExam ? state.examTimeLeft : state.sessionElapsedSec)}</span>`;
+        statusEl.textContent = isExam ? `Ошибок: ${state.examErrors} / 2` : `Верно: ${state.sessionCorrect}`;
+        titleEl.textContent = state.quizLabel || (isExam ? 'Экзамен по регламенту ГИБДД' : 'Решение вопросов');
+        subEl.textContent = isExam ? '20 мин, до 2 ошибок в разных блоках (+5 доп. вопросов и +5 мин за ошибку).' : 'Таймер отслеживает темп; все ошибки сохраняются в разбор и Истории дня.';
+      } else {
+        modeTabsEl.classList.remove('hidden');
+        const topic = TOPICS.find(t => t.id === state.activeTopicId) || TOPICS[0];
+        const p = state.topicProgress[topic.id] || { lessonRead: false, bestScore: 0, total: 2 };
+        badgeEl.textContent = topic.number;
+        timeEl.textContent = `⏱ ${topic.duration}`;
+        statusEl.textContent = p.lessonRead ? 'Изучен' : 'Новый';
+        titleEl.textContent = topic.title;
+        subEl.textContent = topic.subtitle;
+        tabLesson.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${state.mode === 'lesson' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'}`;
+        tabQuiz.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${state.mode === 'quiz' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'}`;
+      }
+    }
+
+    // --- Views ---
+    function renderPlanView() {
+      const main = document.getElementById('mainContent');
+      const plan = buildStudyPlan();
+      const curDay = getCurrentPlanDay();
+      const todayItem = plan[Math.min(curDay - 1, plan.length - 1)];
+      const tmrItem = plan[Math.min(curDay, plan.length - 1)];
+      const afterItem = plan[Math.min(curDay + 1, plan.length - 1)];
+      const prof = state.studyProfile;
+
+      let surveyHtml = '';
+      if (state.showPlanQuiz) {
+        surveyHtml = `
+          <div class="bot-fade bg-white rounded-2xl border border-plum-200 p-4 sm:p-5 shadow-xs space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base text-stone-900">Настройка индивидуального плана</h3>
+              <button id="closePlanQuizBtn" type="button" class="text-xs text-stone-500 hover:text-stone-800">Пропустить →</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-stone-700 mb-1">Когда ориентировочно экзамен?</label>
+                <select id="planWeeksSel" class="w-full p-2.5 rounded-xl border border-stone-200 bg-cream">
+                  <option value="2" ${(prof?.weeks===2)?'selected':''}>Через 2 недели (интенсив)</option>
+                  <option value="4" ${(prof?.weeks===4)?'selected':''}>Через 1 месяц</option>
+                  <option value="6" ${(prof?.weeks===6)?'selected':''}>Через 1,5 месяца</option>
+                  <option value="8" ${(!prof||prof?.weeks===8)?'selected':''}>Через 2 месяца (автошкола)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-stone-700 mb-1">Сколько минут готовы уделять в день?</label>
+                <select id="planMinsSel" class="w-full p-2.5 rounded-xl border border-stone-200 bg-cream">
+                  <option value="10" ${(prof?.minsPerDay===10)?'selected':''}>10–15 мин (лёгкий ритм)</option>
+                  <option value="20" ${(!prof||prof?.minsPerDay===20)?'selected':''}>20–30 мин (оптимально)</option>
+                  <option value="45" ${(prof?.minsPerDay===45)?'selected':''}>45+ мин (ускоренно)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-stone-700 mb-1">На какой коробке учитесь?</label>
+                <select id="planGearSel" class="w-full p-2.5 rounded-xl border border-stone-200 bg-cream">
+                  <option value="MT" ${(!prof||prof?.gearbox==='MT')?'selected':''}>Механика (МКПП)</option>
+                  <option value="AT" ${(prof?.gearbox==='AT')?'selected':''}>Автомат (АКПП)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-stone-700 mb-1">Текущий уровень</label>
+                <select id="planLvlSel" class="w-full p-2.5 rounded-xl border border-stone-200 bg-cream">
+                  <option value="zero" ${(!prof||prof?.level==='zero')?'selected':''}>С нуля (только начинаю)</option>
+                  <option value="mid" ${(prof?.level==='mid')?'selected':''}>Уже учусь в автошколе</option>
+                  <option value="pre" ${(prof?.level==='pre')?'selected':''}>Скоро экзамен</option>
+                </select>
+              </div>
+            </div>
+            <button id="savePlanQuizBtn" type="button" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-plum-600 text-white hover:bg-plum-700 transition">Сохранить и пересчитать план</button>
+          </div>
+        `;
+      }
+
+      const dayCard = (label, item, highlight) => `
+        <div class="p-4 rounded-2xl border ${highlight ? 'bg-gradient-to-br from-plum-50 to-blush border-plum-300' : 'bg-white border-stone-200'} flex flex-col justify-between gap-2.5">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider ${highlight ? 'text-plum-700' : 'text-stone-400'}">${label} • День ${item.day}</span>
+              ${state.planDoneDays.includes(item.day) ? '<span class="text-[10px] font-bold text-sage-700 bg-sage-100 px-2 py-0.5 rounded-full">Готово ✓</span>' : ''}
+            </div>
+            <h4 class="font-bold text-sm text-stone-900">${item.title}</h4>
+            <p class="text-xs text-stone-600 mt-1">${item.desc}</p>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            ${highlight
+              ? `<button type="button" data-plan-go="${item.day}" class="plan-go-btn px-4 py-2 rounded-xl text-xs font-semibold bg-plum-600 text-white hover:bg-plum-700 transition">${state.planDoneDays.includes(item.day) ? 'Повторить →' : 'Начать →'}</button>`
+              : `<span class="text-[11px] font-medium text-stone-400">Откроется по плану</span>`}
+            <span class="text-[11px] font-semibold ${state.planDoneDays.includes(item.day) ? 'text-sage-700' : 'text-stone-400'}">
+              ${state.planDoneDays.includes(item.day) ? 'Зачтено автоматически ✓' : (highlight ? 'Выполните модуль' : '')}
+            </span>
+          </div>
+        </div>
+      `;
+
+      const pctDone = Math.round((state.planDoneDays.length / plan.length) * 100);
+
+      main.innerHTML = `
+        <div class="bot-fade space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-stone-600">
+              ${prof ? `Индивидуальный план: <strong>${prof.weeks} нед.</strong> • <strong>${prof.minsPerDay} мин/день</strong> • <strong>${prof.gearbox==='AT'?'АКПП':'МКПП'}</strong>` : 'Используется базовый план на <strong>8 недель</strong> (можно настроить под себя).'}
+            </div>
+            <button id="openPlanQuizBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-plum-50 text-plum-700 border border-plum-200 hover:bg-plum-100">
+              ${prof ? 'Пересчитать план под мой прогресс' : 'Настроить индивидуальный план'}
+            </button>
+          </div>
+
+          ${surveyHtml}
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${dayCard('Сегодня', todayItem, true)}
+            ${dayCard('Завтра', tmrItem, false)}
+            ${dayCard('Послезавтра', afterItem, false)}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-sm sm:text-base text-stone-900">Выполнение плана (${state.planDoneDays.length} из ${plan.length} дней)</h3>
+              <span class="text-xs font-bold text-plum-700">${pctDone}%</span>
+            </div>
+            <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden mb-4">
+              <div class="h-full bg-plum-600 transition-all" style="width:${pctDone}%"></div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-stone-200 text-stone-500">
+                    <th class="py-2 pr-2">День</th>
+                    <th class="py-2 px-2">Задача</th>
+                    <th class="py-2 pl-2 text-right">Статус</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-stone-100">
+                  ${plan.slice(0, 14).map(p => `
+                    <tr class="${p.day === curDay ? 'bg-blush/50' : ''}">
+                      <td class="py-2 pr-2 font-bold text-stone-700">День ${p.day}</td>
+                      <td class="py-2 px-2 text-stone-800">${p.title}</td>
+                      <td class="py-2 pl-2 text-right">
+                        <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          state.planDoneDays.includes(p.day)
+                            ? 'bg-sage-100 text-sage-700'
+                            : (p.day === curDay ? 'bg-plum-100 text-plum-700' : 'bg-stone-100 text-stone-500')
+                        }">
+                          ${state.planDoneDays.includes(p.day) ? '✓ Пройдено' : (p.day === curDay ? 'Сегодня' : 'Ожидает')}
+                        </span>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('openPlanQuizBtn').addEventListener('click', () => { playSound('tap'); state.showPlanQuiz = !state.showPlanQuiz; renderPlanView(); });
+      const closeBtn = document.getElementById('closePlanQuizBtn');
+      if (closeBtn) closeBtn.addEventListener('click', () => { state.showPlanQuiz = false; renderPlanView(); });
+      const saveBtn = document.getElementById('savePlanQuizBtn');
+      if (saveBtn) saveBtn.addEventListener('click', () => {
+        playSound('correct');
+        state.studyProfile = {
+          weeks: Number(document.getElementById('planWeeksSel').value),
+          minsPerDay: Number(document.getElementById('planMinsSel').value),
+          gearbox: document.getElementById('planGearSel').value,
+          level: document.getElementById('planLvlSel').value,
+          createdDate: getTodayStr()
+        };
+        state.showPlanQuiz = false;
+        saveState();
+        renderAll();
+      });
+
+      main.querySelectorAll('.plan-go-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playSound('tap');
+          const d = Number(btn.dataset.planGo);
+          const item = plan.find(x => x.day === d);
+          if (!item || !item.action) return;
+          if (item.action.type === 'lesson') { state.activeTopicId = item.action.id; state.mode = 'lesson'; state.lessonStep = 0; renderAll(); }
+          else if (item.action.type === 'mistakes') startQuiz('mistakes', 'Работа над ошибками');
+          else if (item.action.type === 'ticket') { state.activeTicketNum = item.action.num; startQuiz('ticket_quiz', `Билет №${item.action.num}`); }
+          else if (item.action.type === 'exam') startExamSimulation();
+          else if (item.action.type === 'checklist') { state.mode = 'checklist'; renderAll(); }
+        });
+      });
+    }
+
+    function renderAnalyticsView() {
+      const main = document.getElementById('mainContent');
+      const dates = Object.keys(state.dailyLog).sort().reverse();
+      const totalAns = dates.reduce((s, d) => s + (state.dailyLog[d].answered || 0), 0);
+      const totalCor = dates.reduce((s, d) => s + (state.dailyLog[d].correct || 0), 0);
+      const totalTime = dates.reduce((s, d) => s + (state.dailyLog[d].timeSec || 0), 0);
+      const acc = totalAns ? Math.round((totalCor / totalAns) * 100) : 0;
+      const chance = calcExamProbability();
+
+      const topicRows = Object.entries(state.topicStats).sort((a, b) => (a[1].correct / Math.max(1, a[1].answered)) - (b[1].correct / Math.max(1, b[1].answered)));
+
+      main.innerHTML = `
+        <div class="bot-fade space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-4 rounded-2xl bg-gradient-to-br from-sage-50 to-white border border-sage-200">
+              <div class="text-[11px] text-stone-500">Шанс сдачи ГАИ</div>
+              <div class="text-2xl font-extrabold text-sage-700 mt-0.5">${chance}%</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-stone-200">
+              <div class="text-[11px] text-stone-500">Решено вопросов</div>
+              <div class="text-2xl font-extrabold text-stone-900 mt-0.5">${totalAns}</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-stone-200">
+              <div class="text-[11px] text-stone-500">Точность ответов</div>
+              <div class="text-2xl font-extrabold text-plum-700 mt-0.5">${acc}%</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-stone-200">
+              <div class="text-[11px] text-stone-500">Время занятий</div>
+              <div class="text-2xl font-extrabold text-stone-900 mt-0.5 font-mono">${formatTimeSec(totalTime)}</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs">
+            <h3 class="font-bold text-sm sm:text-base text-stone-900 mb-3">Таблица занятий по дням (обновляется автоматически)</h3>
+            ${totalAns === 0 ? `<p class="text-xs text-stone-500">Сегодня ваш первый день! Как только решите первые вопросы, здесь появится живая статистика за каждый день.</p>` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-stone-200 text-stone-500">
+                      <th class="py-2 pr-2">Дата</th>
+                      <th class="py-2 px-2">Решено</th>
+                      <th class="py-2 px-2">Верно / Ош.</th>
+                      <th class="py-2 px-2">Точность</th>
+                      <th class="py-2 pl-2 text-right">Время</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-stone-100">
+                    ${dates.map(dt => {
+                      const d = state.dailyLog[dt];
+                      const p = d.answered ? Math.round((d.correct / d.answered) * 100) : 0;
+                      return `
+                        <tr>
+                          <td class="py-2 pr-2 font-semibold">${dt === getTodayStr() ? 'Сегодня' : formatDateRu(dt)}</td>
+                          <td class="py-2 px-2">${d.answered}</td>
+                          <td class="py-2 px-2"><span class="text-sage-700 font-semibold">${d.correct}</span> / <span class="text-rose-600 font-semibold">${d.wrong}</span></td>
+                          <td class="py-2 px-2 font-bold ${p >= 85 ? 'text-sage-700' : (p >= 65 ? 'text-amber-700' : 'text-rose-600')}">${p}%</td>
+                          <td class="py-2 pl-2 text-right font-mono">${formatTimeSec(d.timeSec)}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs">
+            <h3 class="font-bold text-sm sm:text-base text-stone-900 mb-3">Слабые и сильные темы</h3>
+            ${topicRows.length === 0 ? `<p class="text-xs text-stone-500">Пока нет ответов по темам — начните с любого урока, билета или марафона.</p>` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-stone-200 text-stone-500">
+                      <th class="py-2 pr-2">Тема ПДД</th>
+                      <th class="py-2 px-2">Точность</th>
+                      <th class="py-2 pl-2 text-right">Действие</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-stone-100">
+                    ${topicRows.map(([tp, st]) => {
+                      const pct = Math.round((st.correct / Math.max(1, st.answered)) * 100);
+                      return `
+                        <tr>
+                          <td class="py-2 pr-2 font-medium text-stone-800">${tp} <span class="text-stone-400">(${st.correct}/${st.answered})</span></td>
+                          <td class="py-2 px-2 font-bold ${pct >= 85 ? 'text-sage-700' : (pct >= 60 ? 'text-amber-700' : 'text-rose-600')}">${pct}%</td>
+                          <td class="py-2 pl-2 text-right"><button type="button" data-tp="${tp}" class="practice-tp-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-plum-50 text-plum-700 hover:bg-plum-100">Подтянуть</button></td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('.practice-tp-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playSound('tap');
+          state.activeOrigTopic = btn.dataset.tp;
+          startQuiz('topic_practice', `Тема: ${state.activeOrigTopic}`);
+        });
+      });
+    }
+
+    function renderTheoryTopicsView() {
+      const main = document.getElementById('mainContent');
+      const all = getAllQuestions();
+      main.innerHTML = `
+        <div class="bot-fade space-y-3">
+          ${PDD_THEORY_REF.map(ref => {
+            const count = all.filter(q => (q.originalTopics || []).includes(ref.origTopic)).length;
+            return `
+              <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h3 class="font-bold text-sm sm:text-base text-stone-900">${ref.origTopic}</h3>
+                  <button type="button" data-orig="${ref.origTopic}" class="open-orig-tp-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-plum-600 text-white hover:bg-plum-700 transition shrink-0">
+                    Решать вопросы (${count || 'база'}) →
+                  </button>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-700 leading-relaxed">${ref.summary}</p>
+                <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-950">
+                  <strong>⚠️ Где чаще ошибаются:</strong> ${ref.mistakeTip}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      main.querySelectorAll('.open-orig-tp-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playSound('tap');
+          state.activeOrigTopic = btn.dataset.orig;
+          const cnt = getAllQuestions().filter(q => (q.originalTopics || []).includes(state.activeOrigTopic)).length;
+          if (cnt === 0) {
+            state.activeTopicId = (PDD_THEORY_REF.find(r => r.origTopic === state.activeOrigTopic) || {}).mappedId || 'signs';
+            startQuiz('quiz', `Практика: ${state.activeOrigTopic}`);
+          } else {
+            startQuiz('topic_practice', `Тема: ${state.activeOrigTopic}`);
+          }
+        });
+      });
+    }
+
+    function renderTicketsHub() {
+      const main = document.getElementById('mainContent');
+      const ticketsArr = Array.from({ length: 40 }, (_, i) => i + 1);
+      const numsArr = Array.from({ length: 20 }, (_, i) => i + 1);
+      const totalQ = getAllQuestions().length;
+
+      main.innerHTML = `
+        <div class="bot-fade space-y-4">
+          <!-- Big Action Modes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-gradient-to-br from-plum-700 to-rose-600 text-white rounded-2xl p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase opacity-90 mb-1">Как в ГИБДД • Таймер 20:00</div>
+                <h3 class="text-lg font-bold">Экзамен ГАИ</h3>
+                <p class="text-xs text-rose-100 mt-1">20 вопросов, до 2 ошибок (+5 доп. вопросов и +5 мин за ошибку).</p>
+              </div>
+              <button id="startExamSimBtn" type="button" class="self-start px-4 py-2 rounded-xl text-xs font-bold bg-white text-plum-800 hover:bg-rose-50">Начать экзамен →</button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-stone-200 p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase text-plum-700 mb-1">Сплошной прогон</div>
+                <h3 class="text-lg font-bold text-stone-900">Марафон: все ${totalQ} вопросов</h3>
+                <p class="text-xs text-stone-500 mt-1">Позиция сохраняется! Продолжить с вопроса №${state.marathonIndex + 1}.</p>
+              </div>
+              <div class="flex gap-2">
+                <button id="startMarathonBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-plum-600 text-white hover:bg-plum-700">${state.marathonIndex > 0 ? 'Продолжить →' : 'Начать марафон →'}</button>
+                ${state.marathonIndex > 0 ? `<button id="resetMarathonBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold border border-stone-200 text-stone-600">С начала</button>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <!-- 40 Tickets Grid -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs">
+            <h3 class="font-bold text-sm sm:text-base text-stone-900 mb-2.5">Решать по билетам (1–40)</h3>
+            <div class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
+              ${ticketsArr.map(num => {
+                const isDone = state.solvedTickets.includes(num);
+                const hasQ = getAllQuestions().some(q => Number(q.ticket) === num);
+                return `<button type="button" data-ticket="${num}" class="ticket-cell-btn py-2 rounded-xl text-xs font-bold border transition ${
+                  isDone ? 'bg-sage-50 border-sage-600 text-sage-700' : (hasQ ? 'bg-plum-50 border-plum-300 text-plum-800 hover:bg-plum-100' : 'bg-cream border-stone-200 text-stone-600')
+                }">${isDone ? `✓ ${num}` : num}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Solve by Question Number (1..20) -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs">
+            <h3 class="font-bold text-sm sm:text-base text-stone-900 mb-1">Решать по номеру вопроса во всех билетах</h3>
+            <p class="text-xs text-stone-500 mb-3">Например, нажмите «1», чтобы подряд прорешать все 1-е вопросы из всех 40 билетов.</p>
+            <div class="grid grid-cols-5 sm:grid-cols-10 gap-2">
+              ${numsArr.map(n => `<button type="button" data-qnum="${n}" class="qnum-btn py-2 rounded-xl text-xs font-bold border border-stone-200 bg-cream hover:bg-amber-50 hover:border-amber-300 text-stone-800 transition">№${n}</button>`).join('')}
+            </div>
+          </div>
+
+          <!-- JSON DB Loader -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="font-bold text-sm text-stone-900">База вопросов (JSON)</h3>
+                <p class="text-xs text-stone-500">На GitHub Pages файл <code>pdd_800.json</code> подгружается автоматически. Здесь можно загрузить вручную.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-700">Загружено: ${getAllQuestions().length}</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <label class="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl border-2 border-dashed border-plum-300 bg-blush/40 hover:bg-blush cursor-pointer text-xs font-semibold text-plum-800">
+                <span>📁 Выбрать pdd_800.json</span>
+                <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+              <input id="jsonUrlInput" type="url" placeholder="https://.../pdd_800.json" class="flex-1 px-3 py-2 rounded-xl border border-stone-200 text-xs bg-cream" />
+              <button id="loadJsonUrlBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-plum-600 text-white hover:bg-plum-700">Загрузить</button>
+            </div>
+            ${state.customDbStatus ? `<div class="mt-2.5 p-2 rounded-xl text-xs bg-stone-100 text-stone-800">${state.customDbStatus}</div>` : ''}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('startExamSimBtn').addEventListener('click', () => { playSound('tap'); startExamSimulation(); });
+      document.getElementById('startMarathonBtn').addEventListener('click', () => { playSound('tap'); startQuiz('marathon', `Марафон (${totalQ} вопросов)`, state.marathonIndex); });
+      const rmBtn = document.getElementById('resetMarathonBtn');
+      if (rmBtn) rmBtn.addEventListener('click', () => { state.marathonIndex = 0; saveState(); startQuiz('marathon', `Марафон (${totalQ} вопросов)`, 0); });
+
+      main.querySelectorAll('.ticket-cell-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playSound('tap');
+          const num = Number(btn.dataset.ticket);
+          if (getAllQuestions().some(q => Number(q.ticket) === num)) {
+            state.activeTicketNum = num;
+            startQuiz('ticket_quiz', `Билет №${num}`);
+          } else {
+            if (state.solvedTickets.includes(num)) state.solvedTickets = state.solvedTickets.filter(n => n !== num);
+            else state.solvedTickets.push(num);
+            saveState(); renderAll();
+          }
+        });
+      });
+
+      main.querySelectorAll('.qnum-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playSound('tap');
+          state.activeQuestionNum = Number(btn.dataset.qnum);
+          startQuiz('by_number', `Все вопросы №${state.activeQuestionNum} из 40 билетов`);
+        });
+      });
+
+      const fileInput = document.getElementById('jsonFileInput');
+      if (fileInput) fileInput.addEventListener('change', e => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { importParsedQuestions(JSON.parse(String(r.result)), f.name); }
+          catch (err) { playSound('wrong'); state.customDbStatus = '❌ ' + err.message; renderTicketsHub(); }
+        };
+        r.readAsText(f);
+      });
+
+      const urlBtn = document.getElementById('loadJsonUrlBtn');
+      if (urlBtn) urlBtn.addEventListener('click', async () => {
+        const u = (document.getElementById('jsonUrlInput').value || '').trim();
+        if (!u.startsWith('https://')) { state.customDbStatus = '❌ Нужна HTTPS-ссылка.'; renderTicketsHub(); return; }
+        try {
+          const resp = await fetch(u);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          importParsedQuestions(await resp.json(), 'по ссылке');
+        } catch (err) { state.customDbStatus = '❌ ' + err.message; renderTicketsHub(); }
+      });
+    }
+
+    function renderLesson() {
+      const topic = TOPICS.find(t => t.id === state.activeTopicId) || TOPICS[0];
+      const step = topic.steps[state.lessonStep];
+      const main = document.getElementById('mainContent');
+
+      if (state.lessonStep === topic.steps.length - 1) {
+        if (!state.topicProgress[topic.id]) state.topicProgress[topic.id] = { lessonRead: true, bestScore: 0, total: 2 };
+        else state.topicProgress[topic.id].lessonRead = true;
+        autoCompletePlanDay('lesson', topic.id);
+        saveState();
+      }
+
+      main.innerHTML = `
+        <div class="bot-fade bg-white rounded-2xl border border-stone-200 p-4 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-stone-100">
+            <span class="text-xs font-bold text-plum-700">${step.badge}</span>
+            <div class="flex items-center gap-1.5">
+              ${topic.steps.map((_, i) => `<button type="button" data-step="${i}" class="step-dot-btn h-2 rounded-full transition-all ${i === state.lessonStep ? 'w-7 bg-plum-600' : 'w-2 bg-stone-200'}"></button>`).join('')}
+            </div>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-stone-900">${step.title}</h3>
+          <p class="text-xs sm:text-sm text-stone-600 mt-1 leading-relaxed">${step.botIntro}</p>
+          ${step.diagram ? `<div class="mt-4">${step.diagram}</div>` : ''}
+          ${step.cards ? `<div class="space-y-2.5 mt-4">${step.cards.map(c => `<div class="p-3.5 rounded-xl bg-cream border border-stone-200"><h4 class="font-bold text-sm text-stone-900 mb-0.5">${c.title}</h4><p class="text-xs sm:text-sm text-stone-700 leading-relaxed">${c.text}</p></div>`).join('')}</div>` : ''}
+          ${step.bullets ? `<ul class="mt-4 space-y-2">${step.bullets.map(b => `<li class="p-3 rounded-xl bg-cream border border-stone-200 text-xs sm:text-sm text-stone-700 leading-relaxed">• ${b}</li>`).join('')}</ul>` : ''}
+          ${step.traps ? `<div class="mt-4 space-y-2.5">${step.traps.map(tr => `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200"><h4 class="font-bold text-sm text-amber-950 mb-0.5">${tr.title}</h4><p class="text-xs sm:text-sm text-amber-900">${tr.desc}</p></div>`).join('')}</div>` : ''}
+          ${step.ruleBox ? `<div class="mt-4 p-3.5 rounded-xl bg-plum-50 border border-plum-200 text-xs sm:text-sm text-plum-950"><strong>💡 Запомните:</strong> ${step.ruleBox}</div>` : ''}
+          ${step.recall ? `
+            <div class="mt-4 p-3.5 rounded-xl bg-sage-50 border border-sage-200">
+              <div class="text-[11px] font-bold uppercase text-sage-700 mb-1">🧠 Мини-проверка</div>
+              <p class="text-xs sm:text-sm font-semibold text-stone-900">${step.recall.q}</p>
+              ${state.recallRevealed ? `<p class="mt-2 pt-2 border-t border-sage-200 text-xs sm:text-sm text-sage-700 font-medium">✓ ${step.recall.a}</p>` : `<button id="revealRecallBtn" type="button" class="mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-sage-200 text-sage-700">Показать ответ</button>`}
+            </div>` : ''}
+          <div class="mt-6 pt-4 border-t border-stone-100 flex items-center justify-between">
+            <button id="prevStepBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-stone-200 ${state.lessonStep === 0 ? 'invisible' : ''}">← Назад</button>
+            ${state.lessonStep < topic.steps.length - 1
+              ? `<button id="nextStepBtn" type="button" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-plum-600 text-white hover:bg-plum-700">Дальше →</button>`
+              : `<button id="startTopicQuizBtn" type="button" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-sage-600 text-white hover:bg-sage-700">Закрепить в тесте →</button>`}
+          </div>
+        </div>
+      `;
+      const rev = document.getElementById('revealRecallBtn');
+      if (rev) rev.addEventListener('click', () => { playSound('tap'); state.recallRevealed = true; renderLesson(); });
+      main.querySelectorAll('.step-dot-btn').forEach(b => b.addEventListener('click', () => { playSound('tap'); state.lessonStep = Number(b.dataset.step); state.recallRevealed = false; renderLesson(); }));
+      const prev = document.getElementById('prevStepBtn'); if (prev) prev.addEventListener('click', () => { if (state.lessonStep > 0) { playSound('tap'); state.lessonStep--; state.recallRevealed = false; renderLesson(); } });
+      const next = document.getElementById('nextStepBtn'); if (next) next.addEventListener('click', () => { playSound('tap'); state.lessonStep++; state.recallRevealed = false; renderLesson(); });
+      const sq = document.getElementById('startTopicQuizBtn'); if (sq) sq.addEventListener('click', () => { playSound('tap'); startQuiz('quiz', `Тест: ${topic.title}`); });
+    }
+
+    function renderChecklistView() {
+      const main = document.getElementById('mainContent');
+      const groups = [...new Set(CITY_CHECKLIST.map(i => i.group))];
+      const totalPenalty = state.penaltySelected.reduce((acc, idx) => acc + PENALTY_ERRORS[idx].pts, 0);
+      main.innerHTML = `
+        <div class="bot-fade space-y-4">
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs space-y-4">
+            ${groups.map(grp => `
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-plum-700 mb-2">${grp}</h4>
+                <div class="space-y-1.5">
+                  ${CITY_CHECKLIST.filter(i => i.group === grp).map(i => {
+                    const ok = state.checklistDone.includes(i.id);
+                    return `<button type="button" data-check="${i.id}" class="city-check-btn w-full text-left p-3 rounded-xl border transition flex items-start gap-2.5 ${ok ? 'bg-sage-50 border-sage-600' : 'bg-cream border-stone-200'}">
+                      <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 text-xs font-bold ${ok ? 'bg-sage-600 border-sage-600 text-white' : 'bg-white border-stone-300'}">${ok ? '✓' : ''}</span>
+                      <span class="text-xs sm:text-sm font-medium">${i.text}</span>
+                    </button>`;
+                  }).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="font-bold text-sm sm:text-base">Калькулятор 7 штрафных баллов</h3>
+              <span class="px-3 py-1 rounded-xl text-xs font-extrabold ${totalPenalty >= 7 ? 'bg-rose-100 text-rose-800' : 'bg-sage-100 text-sage-700'}">${totalPenalty} / 7 б. ${totalPenalty >= 7 ? '— Не сдан' : '— Сдан'}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${PENALTY_ERRORS.map((e, idx) => `<button type="button" data-pen="${idx}" class="pen-btn p-2.5 rounded-xl border text-left text-xs flex justify-between gap-2 ${state.penaltySelected.includes(idx) ? 'bg-rose-50 border-rose-400' : 'bg-cream border-stone-200'}"><span>${e.name}</span><span class="font-bold">+${e.pts}</span></button>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      main.querySelectorAll('.city-check-btn').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.check;
+        if (state.checklistDone.includes(id)) { state.checklistDone = state.checklistDone.filter(x => x !== id); playSound('tap'); }
+        else { state.checklistDone.push(id); playSound('correct'); }
+        if (state.checklistDone.length >= CITY_CHECKLIST.length) autoCompletePlanDay('checklist');
+        saveState(); renderAll();
+      }));
+      main.querySelectorAll('.pen-btn').forEach(b => b.addEventListener('click', () => {
+        playSound('tap');
+        const idx = Number(b.dataset.pen);
+        if (state.penaltySelected.includes(idx)) state.penaltySelected = state.penaltySelected.filter(x => x !== idx);
+        else state.penaltySelected.push(idx);
+        renderChecklistView();
+      }));
+    }
+
+    // --- Quiz / Exam / Marathon ---
+    function startExamSimulation() {
+      stopTimers();
+      const all = [...getAllQuestions()];
+      // Draw 20 questions distributed across topics
+      const shuffled = all.sort(() => Math.random() - 0.5).slice(0, 20);
+      state.mode = 'exam';
+      state.quizLabel = 'Экзамен ГАИ (20 мин)';
+      state.examQuestions = shuffled;
+      state.examTimeLeft = 1200;
+      state.examErrors = 0;
+      state.examBlockErrors = {};
+      state.examExtraAdded = 0;
+      state.examInExtra = false;
+      state.quizIndex = 0;
+      state.selectedOption = null;
+      state.answered = false;
+      state.sessionCorrect = 0;
+      state.sessionTotal = shuffled.length;
+      state.sessionElapsedSec = 0;
+      state.quizFinished = false;
+      renderAll();
+      startSessionTimer();
+    }
+
+    function startQuiz(modeName, label = '', startIndex = 0) {
+      stopTimers();
+      state.mode = modeName;
+      state.quizLabel = label;
+      const qs = getActiveQuizQuestions();
+      state.quizIndex = Math.min(startIndex, Math.max(0, qs.length - 1));
+      state.selectedOption = null;
+      state.answered = false;
+      state.sessionCorrect = 0;
+      state.sessionTotal = qs.length;
+      state.sessionElapsedSec = 0;
+      state.quizFinished = false;
+      renderAll();
+      if (qs.length > 0) startSessionTimer();
+    }
+
+    function renderQuiz() {
+      const main = document.getElementById('mainContent');
+      const questions = getActiveQuizQuestions();
+      if (!questions.length) {
+        main.innerHTML = `<div class="bot-fade bg-white rounded-2xl border border-stone-200 p-8 text-center">
+          <div class="text-3xl mb-2">🌸</div>
+          <h3 class="font-bold text-lg">Вопросов в этом разделе пока нет</h3>
+          <p class="text-xs text-stone-500 mt-1">Список ошибок пуст или для этой темы не загружена база.</p>
+          <button id="backHomeBtn" type="button" class="mt-4 px-5 py-2 rounded-xl text-xs font-semibold bg-plum-600 text-white">К плану занятий</button>
+        </div>`;
+        document.getElementById('backHomeBtn').addEventListener('click', () => { state.mode = 'plan'; renderAll(); });
+        return;
+      }
+
+      if (state.quizFinished) {
+        stopTimers();
+        const isExam = state.mode === 'exam';
+        const avgSec = Math.round(state.sessionElapsedSec / Math.max(1, state.quizIndex + 1));
+        const passed = isExam ? (state.examErrors <= 2 && !state.examFailedNow) : (state.sessionCorrect / Math.max(1, state.sessionTotal) >= 0.75);
+        if (state.mode === 'ticket_quiz' && state.activeTicketNum) {
+          if (passed && !state.solvedTickets.includes(state.activeTicketNum)) {
+            state.solvedTickets.push(state.activeTicketNum);
+          }
+          autoCompletePlanDay('ticket', state.activeTicketNum);
+        }
+        if (state.mode === 'mistakes') autoCompletePlanDay('mistakes');
+        if (isExam) {
+          state.examHistory.push({ date: getTodayStr(), passed, correct: state.sessionCorrect, total: state.examQuestions.length, errors: state.examErrors, timeSec: state.sessionElapsedSec });
+          autoCompletePlanDay('exam');
+        }
+        saveState();
+        main.innerHTML = `<div class="bot-fade bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 text-center">
+          <div class="text-4xl mb-3">${passed ? '💐' : '📘'}</div>
+          <h3 class="text-xl font-bold text-stone-900">${isExam ? (passed ? 'Экзамен ГАИ СДАН!' : 'Экзамен не сдан') : `Готово: ${state.sessionCorrect} из ${state.sessionTotal}`}</h3>
+          <p class="text-xs sm:text-sm text-stone-600 mt-1">Время: <strong>${formatTimeSec(state.sessionElapsedSec)}</strong> (~${avgSec} сек/вопрос)${isExam ? ` • Ошибок: ${state.examErrors}` : ''}</p>
+          <div class="mt-5 flex flex-wrap justify-center gap-2">
+            <button id="retryQuizBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-stone-200">Ещё раз</button>
+            <button id="goAnalyticsBtn" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-plum-600 text-white">Смотреть аналитику →</button>
+          </div>
+        </div>`;
+        document.getElementById('retryQuizBtn').addEventListener('click', () => { isExam ? startExamSimulation() : startQuiz(state.mode, state.quizLabel); });
+        document.getElementById('goAnalyticsBtn').addEventListener('click', () => { state.mode = 'analytics'; renderAll(); });
+        return;
+      }
+
+      const q = questions[state.quizIndex];
+      const pct = Math.round(((state.quizIndex + (state.answered ? 1 : 0)) / questions.length) * 100);
+
+      main.innerHTML = `
+        <div class="bot-fade bg-white rounded-2xl border border-stone-200 p-4 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between text-xs mb-2">
+            <span class="font-bold text-stone-500">Вопрос ${state.quizIndex + 1} из ${questions.length}${q.ticket ? ` • Билет ${q.ticket}` : ''}</span>
+            <span class="font-semibold text-sage-700">Верно: ${state.sessionCorrect}</span>
+          </div>
+          <div class="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden mb-4"><div class="h-full bg-plum-600 transition-all" style="width:${pct}%"></div></div>
+          ${q.diagram ? `<div class="mb-4">${q.diagram}</div>` : ''}
+          ${q.image ? `<div class="mb-4"><img src="${q.image}" alt="Дорожная ситуация" class="max-w-full h-auto max-h-60 mx-auto rounded-xl border border-stone-200" /></div>` : ''}
+          <h3 class="text-base sm:text-lg font-bold text-stone-900 leading-snug mb-4">${q.question}</h3>
+          <div class="space-y-2.5">
+            ${q.options.map((opt, i) => {
+              let cls = 'border-stone-200 bg-white hover:bg-blush/40 hover:border-plum-300 text-stone-800';
+              if (state.answered) {
+                if (i === q.correct) cls = 'border-sage-600 bg-sage-50 text-stone-900';
+                else if (i === state.selectedOption) cls = 'border-rose-400 bg-rose-50 text-rose-950';
+                else cls = 'border-stone-200 bg-stone-50 text-stone-400';
+              }
+              return `<button type="button" data-opt="${i}" ${state.answered ? 'disabled' : ''} class="quiz-opt-btn w-full text-left p-3.5 rounded-xl border-2 transition flex items-start gap-3 ${cls}">
+                <span class="w-6 h-6 rounded-lg bg-stone-100 text-xs font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+                <span class="text-xs sm:text-sm font-medium">${opt}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          ${state.answered ? `
+            <div class="bot-fade mt-4 p-4 rounded-xl ${state.selectedOption === q.correct ? 'bg-sage-50 border border-sage-200' : 'bg-rose-50 border border-rose-200'}">
+              <div class="text-xs font-bold mb-1 ${state.selectedOption === q.correct ? 'text-sage-700' : 'text-rose-900'}">${state.selectedOption === q.correct ? '✅ Верно!' : '💡 Разбор ошибки:'}</div>
+              <p class="text-xs sm:text-sm text-stone-800 leading-relaxed">${q.explanation}</p>
+            </div>
+            <div class="mt-4 flex justify-end">
+              <button id="nextQuestionBtn" type="button" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-plum-600 text-white hover:bg-plum-700">${state.quizIndex < questions.length - 1 ? 'Следующий →' : 'К результату →'}</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      main.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.answered) return;
+          const chosen = Number(btn.dataset.opt);
+          const today = getTodayStr();
+          ensureDayLog(today);
+          state.selectedOption = chosen;
+          state.answered = true;
+          state.dailyLog[today].answered++;
+
+          const tpKey = (q.originalTopics && q.originalTopics[0]) || q.topicId || 'Общие положения';
+          if (!state.topicStats[tpKey]) state.topicStats[tpKey] = { answered: 0, correct: 0 };
+          state.topicStats[tpKey].answered++;
+
+          if (chosen === q.correct) {
+            playSound('correct');
+            state.sessionCorrect++;
+            state.streak++;
+            state.dailyLog[today].correct++;
+            state.topicStats[tpKey].correct++;
+            state.mistakeIds = state.mistakeIds.filter(id => id !== q.id);
+          } else {
+            playSound('wrong');
+            state.streak = 0;
+            state.dailyLog[today].wrong++;
+            if (!state.mistakeIds.includes(q.id)) state.mistakeIds.push(q.id);
+            const detail = { id: q.id, chosen, correct: q.correct, date: today, count: ((state.mistakeDetails[q.id]?.count) || 0) + 1 };
+            state.mistakeDetails[q.id] = detail;
+            state.dailyLog[today].mistakeDetails.push(detail);
+
+            if (state.mode === 'exam') {
+              state.examErrors++;
+              const block = q.topicId || 'general';
+              state.examBlockErrors[block] = (state.examBlockErrors[block] || 0) + 1;
+              if (state.examInExtra || state.examErrors > 2 || state.examBlockErrors[block] >= 2) {
+                state.examFailedNow = true;
+                state.quizFinished = true;
+              } else {
+                // +5 extra questions & +5 min
+                const pool = getAllQuestions().filter(x => x.id !== q.id && !state.examQuestions.some(eq => eq.id === x.id));
+                const extra = pool.sort(() => Math.random() - 0.5).slice(0, 5);
+                if (extra.length) {
+                  state.examQuestions.push(...extra);
+                  state.sessionTotal = state.examQuestions.length;
+                  state.examTimeLeft += 300;
+                  state.examExtraAdded += extra.length;
+                }
+              }
+            }
+          }
+
+          if (state.mode === 'marathon') state.marathonIndex = Math.min(questions.length - 1, state.quizIndex + 1);
+          if (state.mode === 'quiz') {
+            const p = state.topicProgress[q.topicId] || { lessonRead: true, bestScore: 0, total: questions.length };
+            p.total = questions.length;
+            if (state.sessionCorrect > p.bestScore) p.bestScore = state.sessionCorrect;
+            state.topicProgress[q.topicId] = p;
+          }
+
+          saveState();
+          updateChrome();
+          renderHeader();
+          renderQuiz();
+        });
+      });
+
+      const nextBtn = document.getElementById('nextQuestionBtn');
+      if (nextBtn) nextBtn.addEventListener('click', () => {
+        if (state.quizIndex < questions.length - 1) {
+          playSound('tap');
+          state.quizIndex++;
+          if (state.mode === 'exam' && state.quizIndex >= 20) state.examInExtra = true;
+          state.selectedOption = null;
+          state.answered = false;
+        } else {
+          state.quizFinished = true;
+          playSound('win');
+        }
+        renderHeader();
+        renderQuiz();
+      });
+    }
+
+    // --- Instagram-style Daily Stories ---
+    let storySlides = [];
+    let storyIdx = 0;
+
+    function buildDailyStories() {
+      const today = getTodayStr();
+      const prevDates = Object.keys(state.dailyLog).filter(d => d < today && state.dailyLog[d].answered > 0).sort().reverse();
+      const all = getAllQuestions();
+      const slides = [];
+
+      if (prevDates.length === 0) {
+        slides.push({
+          title: 'Добро пожаловать! ✨',
+          sub: 'Первый день обучения',
+          html: `<div class="text-center space-y-3">
+            <div class="text-5xl">🚗</div>
+            <h3 class="text-xl font-bold">Сегодня ваш старт!</h3>
+            <p class="text-sm text-stone-200 leading-relaxed">Начиная с завтрашнего дня здесь каждое утро будут появляться ваши «Истории»: итоги вчерашнего дня, разбор каждой допущенной ошибки и ваш шанс сдачи экзамена.</p>
+          </div>`
+        });
+      } else {
+        const yDate = prevDates[0];
+        const y = state.dailyLog[yDate];
+        const yPct = y.answered ? Math.round((y.correct / y.answered) * 100) : 0;
+        slides.push({
+          title: `Итоги за ${formatDateRu(yDate)}`,
+          sub: 'Ваш прошлый день',
+          html: `<div class="text-center space-y-4">
+            <div class="text-5xl">${yPct >= 80 ? '🏆' : '💪'}</div>
+            <h3 class="text-xl font-bold">Вы решили ${y.answered} вопросов!</h3>
+            <div class="grid grid-cols-3 gap-2 text-xs bg-white/10 p-3.5 rounded-2xl">
+              <div><div class="text-stone-300">Верно</div><div class="text-lg font-bold text-emerald-300">${y.correct}</div></div>
+              <div><div class="text-stone-300">Ошибок</div><div class="text-lg font-bold text-rose-300">${y.wrong}</div></div>
+              <div><div class="text-stone-300">Точность</div><div class="text-lg font-bold text-amber-300">${yPct}%</div></div>
+            </div>
+            <p class="text-xs text-stone-300">Время занятий: ${formatTimeSec(y.timeSec)} • Шанс сдачи сейчас: <strong class="text-emerald-300">${calcExamProbability()}%</strong></p>
+          </div>`
+        });
+
+        // Show up to 3 mistakes from yesterday
+        const seen = new Set();
+        (y.mistakeDetails || []).forEach(md => {
+          if (slides.length >= 4 || seen.has(md.id)) return;
+          const q = all.find(x => x.id === md.id);
+          if (!q) return;
+          seen.add(md.id);
+          slides.push({
+            title: 'Повторим вчерашнюю ошибку',
+            sub: q.ticket ? `Билет №${q.ticket}` : 'Разбор',
+            html: `<div class="space-y-3 text-left">
+              ${q.diagram ? `<div class="bg-white rounded-xl p-1">${q.diagram}</div>` : ''}
+              ${q.image ? `<img src="${q.image}" class="max-h-40 mx-auto rounded-xl border border-white/20" />` : ''}
+              <p class="text-sm font-bold leading-snug">${q.question}</p>
+              <div class="p-3 rounded-xl bg-rose-500/25 border border-rose-400/50 text-xs">
+                <div class="font-bold text-rose-200 mb-0.5">Ваш прошлый ответ:</div>
+                <div>${q.options[md.chosen] || '—'}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-xs">
+                <div class="font-bold text-emerald-200 mb-0.5">Правильный ответ:</div>
+                <div>${q.options[q.correct]}</div>
+              </div>
+              <p class="text-xs text-stone-200 leading-relaxed">${q.explanation}</p>
+            </div>`
+          });
+        });
+      }
+
+      const plan = buildStudyPlan();
+      const todayTask = plan[Math.min(getCurrentPlanDay() - 1, plan.length - 1)];
+      slides.push({
+        title: `План на сегодня (День ${todayTask.day})`,
+        sub: 'Фокус дня',
+        html: `<div class="text-center space-y-3">
+          <div class="text-5xl">🗓️</div>
+          <h3 class="text-lg font-bold">${todayTask.title}</h3>
+          <p class="text-sm text-stone-200">${todayTask.desc}</p>
+          <p class="text-xs text-amber-200">Маленькие шаги каждый день дают самый высокий процент сдачи!</p>
+        </div>`
+      });
+
+      return slides;
+    }
+
+    function openStories() {
+      storySlides = buildDailyStories();
+      storyIdx = 0;
+      state.storiesShownForDate = getTodayStr();
+      saveState();
+      renderStorySlide();
+      document.getElementById('storiesModal').classList.remove('hidden');
+      document.getElementById('storiesModal').classList.add('flex');
+    }
+
+    function renderStorySlide() {
+      const s = storySlides[storyIdx];
+      document.getElementById('storiesBars').innerHTML = storySlides.map((_, i) => `<div class="flex-1 h-1 rounded-full ${i <= storyIdx ? 'bg-white' : 'bg-white/25'}"></div>`).join('');
+      document.getElementById('storyHeaderTitle').textContent = s.title;
+      document.getElementById('storyHeaderSub').textContent = s.sub;
+      document.getElementById('storyBody').innerHTML = s.html;
+      document.getElementById('storyCounter').textContent = `${storyIdx + 1} / ${storySlides.length}`;
+      document.getElementById('storyPrevBtn').classList.toggle('invisible', storyIdx === 0);
+      document.getElementById('storyNextBtn').textContent = storyIdx < storySlides.length - 1 ? 'Дальше →' : 'К занятиям!';
+    }
+
+    function closeStories() {
+      document.getElementById('storiesModal').classList.add('hidden');
+      document.getElementById('storiesModal').classList.remove('flex');
+    }
+
+    // --- Render All ---
+    function renderAll() {
+      updateChrome();
+      renderSidebar();
+      renderHeader();
+      if (state.mode === 'plan') renderPlanView();
+      else if (state.mode === 'analytics') renderAnalyticsView();
+      else if (state.mode === 'tickets') renderTicketsHub();
+      else if (state.mode === 'theory_topics') renderTheoryTopicsView();
+      else if (state.mode === 'checklist') renderChecklistView();
+      else if (state.mode === 'lesson') renderLesson();
+      else renderQuiz();
+    }
+
+    function openMobileSidebar() { document.getElementById('sidebar').classList.remove('-translate-x-full'); document.getElementById('mobileBackdrop').classList.remove('hidden'); }
+    function closeMobileSidebar() { document.getElementById('sidebar').classList.add('-translate-x-full'); document.getElementById('mobileBackdrop').classList.add('hidden'); }
+
+    // Wire Global Controls
+    document.getElementById('mobileMenuBtn').addEventListener('click', openMobileSidebar);
+    document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+    document.getElementById('mobileBackdrop').addEventListener('click', closeMobileSidebar);
+
+    document.getElementById('openStoriesBtn').addEventListener('click', () => { playSound('tap'); openStories(); });
+    document.getElementById('closeStoriesBtn').addEventListener('click', closeStories);
+    document.getElementById('storyPrevBtn').addEventListener('click', () => { if (storyIdx > 0) { storyIdx--; renderStorySlide(); } });
+    document.getElementById('storyNextBtn').addEventListener('click', () => { if (storyIdx < storySlides.length - 1) { storyIdx++; renderStorySlide(); } else closeStories(); });
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => { state.soundEnabled = !state.soundEnabled; saveState(); updateChrome(); if (state.soundEnabled) playSound('tap'); });
+    document.getElementById('planNavBtn').addEventListener('click', () => { stopTimers(); playSound('tap'); state.mode = 'plan'; closeMobileSidebar(); renderAll(); });
+    document.getElementById('analyticsNavBtn').addEventListener('click', () => { stopTimers(); playSound('tap'); state.mode = 'analytics'; closeMobileSidebar(); renderAll(); });
+    document.getElementById('ticketsNavBtn').addEventListener('click', () => { stopTimers(); playSound('tap'); state.mode = 'tickets'; closeMobileSidebar(); renderAll(); });
+    document.getElementById('theoryTopicsNavBtn').addEventListener('click', () => { stopTimers(); playSound('tap'); state.mode = 'theory_topics'; closeMobileSidebar(); renderAll(); });
+    document.getElementById('cityChecklistNavBtn').addEventListener('click', () => { stopTimers(); playSound('tap'); state.mode = 'checklist'; closeMobileSidebar(); renderAll(); });
+    document.getElementById('blitzBtn').addEventListener('click', () => { playSound('tap'); closeMobileSidebar(); startQuiz('blitz', 'Блиц по главным ловушкам'); });
+    document.getElementById('mistakesModeBtn').addEventListener('click', () => { playSound('tap'); closeMobileSidebar(); startQuiz('mistakes', 'Работа над ошибками'); });
+    document.getElementById('tabLesson').addEventListener('click', () => { stopTimers(); playSound('tap'); state.mode = 'lesson'; renderAll(); });
+    document.getElementById('tabQuiz').addEventListener('click', () => { playSound('tap'); startQuiz('quiz', 'Тест по уроку'); });
+
+    const cheatModal = document.getElementById('cheatSheetModal');
+    document.getElementById('cheatSheetBtn').addEventListener('click', () => { playSound('tap'); cheatModal.classList.remove('hidden'); cheatModal.classList.add('flex'); });
+    document.getElementById('closeCheatSheetBtn').addEventListener('click', () => { cheatModal.classList.add('hidden'); cheatModal.classList.remove('flex'); });
+    cheatModal.addEventListener('click', e => { if (e.target === cheatModal) { cheatModal.classList.add('hidden'); cheatModal.classList.remove('flex'); } });
+
+    // Double-confirmed Reset
+    const resetModal = document.getElementById('resetModal');
+    const rStep1 = document.getElementById('resetStep1');
+    const rStep2 = document.getElementById('resetStep2');
+    const rCheck = document.getElementById('confirmResetCheckbox');
+    const rFinal = document.getElementById('confirmResetFinalBtn');
+    const closeReset = () => { resetModal.classList.add('hidden'); resetModal.classList.remove('flex'); rStep1.classList.remove('hidden'); rStep2.classList.add('hidden'); rCheck.checked = false; rFinal.disabled = true; };
+
+    document.getElementById('resetProgressBtn').addEventListener('click', () => { resetModal.classList.remove('hidden'); resetModal.classList.add('flex'); });
+    document.getElementById('cancelResetBtn').addEventListener('click', closeReset);
+    document.getElementById('cancelResetBtn2').addEventListener('click', closeReset);
+    document.getElementById('resetToStep2Btn').addEventListener('click', () => { rStep1.classList.add('hidden'); rStep2.classList.remove('hidden'); });
+    rCheck.addEventListener('change', () => { rFinal.disabled = !rCheck.checked; });
+    rFinal.addEventListener('click', () => {
+      if (!rCheck.checked) return;
+      stopTimers();
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      state.topicProgress = {};
+      state.dailyLog = {};
+      state.topicStats = {};
+      state.mistakeDetails = {};
+      state.mistakeIds = [];
+      state.solvedTickets = [];
+      state.checklistDone = [];
+      state.penaltySelected = [];
+      state.examHistory = [];
+      state.planDoneDays = [];
+      state.marathonIndex = 0;
+      state.streak = 0;
+      state.firstVisitDate = getTodayStr();
+      state.lastVisitDate = getTodayStr();
+      state.storiesShownForDate = '';
+      ensureDayLog(state.firstVisitDate);
+      state.mode = 'plan';
+      saveState();
+      closeReset();
+      closeMobileSidebar();
+      renderAll();
+    });
+
+    // Init
+    loadState();
+    renderAll();
+    tryAutoLoadDb();
+
+    // Auto-show daily Stories when entering on a new day (if prior history exists)
+    const todayIso = getTodayStr();
+    const hasPriorHistory = Object.keys(state.dailyLog).some(d => d < todayIso && state.dailyLog[d].answered > 0);
+    if (hasPriorHistory && state.storiesShownForDate !== todayIso) {
+      openStories();
+    }
+    state.lastVisitDate = todayIso;
+    saveState();
+  </script>
+</body>
+</html>
