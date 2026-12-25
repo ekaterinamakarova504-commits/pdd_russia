@@ -344,7 +344,7 @@
       return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
     }
 
-    // --- Gentle Web Audio Feedback ---
+    // --- Gentle Web Audio & Telegram Haptic Feedback ---
     let audioCtx = null;
     function getAudioCtx() {
       if (!audioCtx) {
@@ -355,18 +355,37 @@
       return audioCtx;
     }
 
+    // Unlock Web Audio on first user touch for iOS Telegram WebView
+    ['touchstart', 'pointerdown'].forEach(ev => {
+      document.addEventListener(ev, () => {
+        try { getAudioCtx(); } catch (e) {}
+      }, { once: true, passive: true });
+    });
+
+    function triggerHaptic(type) {
+      try {
+        const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+        if (!hf) return;
+        if (type === 'tap') hf.impactOccurred('light');
+        else if (type === 'correct' || type === 'win') hf.notificationOccurred('success');
+        else if (type === 'wrong') hf.notificationOccurred('error');
+      } catch (e) {}
+    }
+
     function playSound(type) {
       if (!state.soundEnabled) return;
+      triggerHaptic(type);
       try {
         const ctx = getAudioCtx();
         if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         const now = ctx.currentTime;
         if (type === 'tap') {
           const osc = ctx.createOscillator(), gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(520, now);
           osc.frequency.exponentialRampToValueAtTime(660, now + 0.05);
-          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.setValueAtTime(0.10, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
           osc.connect(gain); gain.connect(ctx.destination);
           osc.start(now); osc.stop(now + 0.06);
@@ -377,7 +396,7 @@
             const t = now + i * 0.07;
             osc.frequency.setValueAtTime(f, t);
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.1, t + 0.02);
+            gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(t); osc.stop(t + 0.25);
@@ -388,7 +407,7 @@
             osc.type = 'sine';
             const t = now + i * 0.1;
             osc.frequency.setValueAtTime(f, t);
-            gain.gain.setValueAtTime(0.07, t);
+            gain.gain.setValueAtTime(0.14, t);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(t); osc.stop(t + 0.16);
@@ -400,7 +419,7 @@
             const t = now + i * 0.085;
             osc.frequency.setValueAtTime(f, t);
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
+            gain.gain.linearRampToValueAtTime(0.20, t + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
             osc.connect(gain); gain.connect(ctx.destination);
             osc.start(t); osc.stop(t + 0.35);
@@ -824,6 +843,8 @@
       // Study Plan
       studyProfile: null, // { weeks: 8, minsPerDay: 20, gearbox: 'MT', level: 'zero', createdDate: '...' }
       planDoneDays: [], // array of day numbers completed
+      completedTaskKeys: [], // individual auto-completed task keys
+      solvedQuestionIds: [], // unique question IDs answered
       showPlanQuiz: false
     };
 
@@ -920,6 +941,8 @@
           examHistory: state.examHistory,
           studyProfile: state.studyProfile,
           planDoneDays: state.planDoneDays,
+          completedTaskKeys: state.completedTaskKeys,
+          solvedQuestionIds: state.solvedQuestionIds,
           customQuestions: state.customQuestions
         }));
       } catch (e) {}
@@ -976,16 +999,49 @@
       renderAll();
     }
 
-    function calcExamProbability() {
+    function getExamProbabilityBreakdown() {
       const days = Object.values(state.dailyLog);
       const totalAns = days.reduce((s, d) => s + (d.answered || 0), 0);
       const totalCor = days.reduce((s, d) => s + (d.correct || 0), 0);
-      if (totalAns === 0) return 0;
-      const accuracy = totalCor / totalAns; // 0..1
-      const coverage = Math.min(1, totalAns / Math.min(800, Math.max(40, getAllQuestions().length)));
-      const examBonus = state.examHistory.slice(-3).some(e => e.passed) ? 0.1 : 0;
-      const raw = (accuracy * 0.7 + coverage * 0.25 + examBonus) * 100;
-      return Math.min(99, Math.max(0, Math.round(raw)));
+      const totalPool = Math.min(800, Math.max(40, getAllQuestions().length));
+      const uniqueSolved = Array.isArray(state.solvedQuestionIds) && state.solvedQuestionIds.length > 0
+        ? Math.min(totalPool, state.solvedQuestionIds.length)
+        : Math.min(totalPool, totalAns);
+      const lessonsRead = TOPICS.filter(t => state.topicProgress[t.id] && state.topicProgress[t.id].lessonRead).length;
+      const passedExams = (state.examHistory || []).filter(e => e.passed).length;
+
+      if (totalAns === 0 && lessonsRead === 0) {
+        return { pct: 0, uniqueSolved: 0, totalPool, accuracyPct: 0, lessonsRead: 0, passedExams: 0, planPct: 0 };
+      }
+
+      const accuracy = totalAns > 0 ? (totalCor / totalAns) : 0;
+      const coverage = Math.min(1, uniqueSolved / totalPool);
+      const confidence = Math.min(1, uniqueSolved / 200); // full accuracy weight only after 200 unique questions
+
+      const plan = typeof buildStudyPlan === 'function' ? buildStudyPlan() : [];
+      const planRatio = plan.length > 0 ? Math.min(1, state.planDoneDays.length / plan.length) : 0;
+
+      const scoreCoverage = coverage * 45;                // max 45% for solving the full 800-question base
+      const scoreAccuracy = accuracy * confidence * 35;   // max 35%, scales fairly with sample size
+      const scoreLessons = (lessonsRead / Math.max(1, TOPICS.length)) * 5; // max 5% (Lesson 1 alone ~0.7%)
+      const scorePlan = planRatio * 5;                    // max 5% for plan adherence
+      const scoreExams = Math.min(3, passedExams) * 3;    // max 9% (+3% per passed full GAI simulation)
+
+      const raw = scoreCoverage + scoreAccuracy + scoreLessons + scorePlan + scoreExams;
+      const pct = Math.min(99, Math.max(0, Math.round(raw)));
+      return {
+        pct,
+        uniqueSolved,
+        totalPool,
+        accuracyPct: Math.round(accuracy * 100),
+        lessonsRead,
+        passedExams,
+        planPct: Math.round(planRatio * 100)
+      };
+    }
+
+    function calcExamProbability() {
+      return getExamProbabilityBreakdown().pct;
     }
 
     function getActiveQuizQuestions() {
@@ -1005,66 +1061,146 @@
       return QUESTIONS.filter(q => q.topicId === state.activeTopicId);
     }
 
+    const LESSON_MINUTES = {
+      cockpit: 5,
+      signs: 6,
+      intersections: 7,
+      maneuvers: 6,
+      speed_parking: 6,
+      tech_med: 6,
+      traps: 5
+    };
+
+    function getTargetMinutesPerDay(prof) {
+      const m = Number(prof?.minsPerDay || 25);
+      if (m <= 12) return 15;
+      if (m <= 22) return 25;
+      return m;
+    }
+
+    function getTaskKey(action) {
+      if (!action) return '';
+      if (action.type === 'lesson') return 'lesson:' + action.id;
+      if (action.type === 'ticket') return 'ticket:' + action.num;
+      return action.type;
+    }
+
+    function isTaskDone(task) {
+      const keys = Array.isArray(state.completedTaskKeys) ? state.completedTaskKeys : [];
+      if (keys.includes(task.key)) return true;
+      const a = task.action;
+      if (!a) return false;
+      if (a.type === 'lesson') return Boolean(state.topicProgress[a.id] && state.topicProgress[a.id].lessonRead);
+      if (a.type === 'ticket') return state.solvedTickets.includes(a.num);
+      if (a.type === 'checklist') return state.checklistDone.length >= CITY_CHECKLIST.length;
+      if (a.type === 'exam') return (state.examHistory || []).some(e => e.passed);
+      return false;
+    }
+
     function buildStudyPlan() {
-      const prof = state.studyProfile || { weeks: 8, minsPerDay: 20, gearbox: 'MT', level: 'zero' };
-      const totalDays = Math.max(7, prof.weeks * 7);
-      const ticketsPerDay = prof.weeks <= 2 ? 4 : (prof.weeks <= 4 ? 2 : 1);
-      const plan = [];
-      for (let day = 1; day <= totalDays; day++) {
-        let title = '', desc = '', action = null;
-        if (day === 1) {
-          title = 'Старт: посадка, зеркала и ' + (prof.gearbox === 'AT' ? 'АКПП' : 'МКПП');
-          desc = 'Урок 1 (~' + prof.minsPerDay + ' мин) + мини-тест';
-          action = { type: 'lesson', id: 'cockpit' };
-        } else if (day <= 7) {
-          const t = TOPICS[Math.min(day - 1, TOPICS.length - 1)];
-          title = `${t.number}: ${t.title}`;
-          desc = `Разбор логики + тест (~${prof.minsPerDay} мин)`;
-          action = { type: 'lesson', id: t.id };
-        } else if (day <= totalDays - 7) {
-          const ticketStart = ((day - 8) * ticketsPerDay) % 40 + 1;
-          const ticketEnd = Math.min(40, ticketStart + ticketsPerDay - 1);
-          if (day % 5 === 0) {
-            title = 'День повторения ошибок и блиц';
-            desc = 'Работа над ошибками + 10–15 вопросов из слабых тем';
-            action = { type: 'mistakes' };
-          } else {
-            title = ticketStart === ticketEnd ? `Билет №${ticketStart}` : `Билеты №${ticketStart}–${ticketEnd}`;
-            desc = `Решаем на таймере, разбираем каждую ошибку`;
-            action = { type: 'ticket', num: ticketStart };
-          }
-        } else if (day < totalDays) {
-          title = 'Репетиция экзамена ГАИ (20 мин)';
-          desc = 'Пробный экзамен с таймером и +5 доп. вопросами за ошибку';
-          action = { type: 'exam' };
-        } else {
-          title = 'Финал: чек-лист города и спокойный повтор';
-          desc = 'Чек-лист выезда + просмотр шпаргалки цифр';
-          action = { type: 'checklist' };
+      const prof = state.studyProfile || { weeks: 8, minsPerDay: 25, gearbox: 'MT', level: 'zero' };
+      const targetMin = getTargetMinutesPerDay(prof);
+      const maxMin = Math.round(targetMin * 1.12); // allow tiny overflow so tasks aren't awkwardly orphaned
+
+      // Build ordered queue of realistic tasks (total ~9.5 hours of focused prep)
+      const queue = [];
+      TOPICS.forEach((t, idx) => {
+        const mins = LESSON_MINUTES[t.id] || 6;
+        const label = idx === 0
+          ? `Урок 1: посадка, зеркала и ${prof.gearbox === 'AT' ? 'АКПП' : 'МКПП'}`
+          : `${t.number}: ${t.title}`;
+        queue.push({ key: 'lesson:' + t.id, label, minutes: mins, action: { type: 'lesson', id: t.id } });
+      });
+
+      // Add all 40 official tickets (~12 min each with explanation reading) + periodic blitz / mistakes review
+      for (let num = 1; num <= 40; num++) {
+        queue.push({ key: 'ticket:' + num, label: `Билет №${num} (20 вопр.)`, minutes: 12, action: { type: 'ticket', num } });
+        if (num % 5 === 0) {
+          queue.push({ key: 'mistakes:' + num, label: 'Работа над ошибками', minutes: 8, action: { type: 'mistakes' } });
+        } else if (num % 3 === 0) {
+          queue.push({ key: 'blitz:' + num, label: 'Блиц-ловушки ГАИ', minutes: 5, action: { type: 'blitz' } });
         }
-        plan.push({ day, title, desc, action });
       }
+
+      // Exam rehearsals + final city checklist
+      for (let e = 1; e <= 3; e++) {
+        queue.push({ key: 'exam:' + e, label: `Пробный экзамен ГАИ #${e}`, minutes: 15, action: { type: 'exam' } });
+      }
+      queue.push({ key: 'checklist', label: 'Чек-лист города и шпаргалка цифр', minutes: 5, action: { type: 'checklist' } });
+
+      // Pack tasks into days matching the user's real daily time budget
+      const plan = [];
+      let curTasks = [];
+      let curSum = 0;
+      const flushDay = () => {
+        if (!curTasks.length) return;
+        const dayNum = plan.length + 1;
+        const title = curTasks.length === 1
+          ? curTasks[0].label
+          : `${curTasks[0].label} + ещё ${curTasks.length - 1}`;
+        const desc = `${curTasks.length} ${curTasks.length === 1 ? 'задание' : (curTasks.length < 5 ? 'задания' : 'заданий')} • ~${curSum} мин из ${targetMin} мин`;
+        plan.push({
+          day: dayNum,
+          title,
+          desc,
+          totalMinutes: curSum,
+          targetMinutes: targetMin,
+          tasks: curTasks,
+          action: curTasks[0].action
+        });
+        curTasks = [];
+        curSum = 0;
+      };
+
+      for (const task of queue) {
+        if (curTasks.length > 0 && curSum + task.minutes > maxMin) {
+          flushDay();
+        }
+        curTasks.push(task);
+        curSum += task.minutes;
+        if (curSum >= targetMin) {
+          flushDay();
+        }
+      }
+      flushDay();
       return plan;
     }
 
     function autoCompletePlanDay(actionType, refVal = null) {
-      const plan = buildStudyPlan();
+      if (!Array.isArray(state.completedTaskKeys)) state.completedTaskKeys = [];
+      const key =
+        actionType === 'lesson' ? ('lesson:' + refVal) :
+        actionType === 'ticket' ? ('ticket:' + refVal) :
+        actionType;
       let changed = false;
+
+      if (['lesson', 'ticket', 'checklist'].includes(actionType)) {
+        if (!state.completedTaskKeys.includes(key)) {
+          state.completedTaskKeys.push(key);
+          changed = true;
+        }
+      }
+
+      const plan = buildStudyPlan();
       const curDay = getCurrentPlanDay();
       plan.forEach(item => {
-        if (!item.action || state.planDoneDays.includes(item.day)) return;
-        const a = item.action;
-        const match =
-          (actionType === 'lesson' && a.type === 'lesson' && a.id === refVal) ||
-          (actionType === 'ticket' && a.type === 'ticket' && (a.num === refVal || item.day === curDay)) ||
-          (actionType === 'mistakes' && a.type === 'mistakes' && item.day <= curDay) ||
-          (actionType === 'exam' && a.type === 'exam' && item.day <= curDay) ||
-          (actionType === 'checklist' && a.type === 'checklist');
-        if (match) {
+        if (state.planDoneDays.includes(item.day)) return;
+        // Mark repeating review tasks (mistakes / blitz / exam) for today or earlier
+        if (['mistakes', 'blitz', 'exam'].includes(actionType) && item.day <= curDay) {
+          item.tasks.forEach(t => {
+            if (t.action && t.action.type === actionType && !state.completedTaskKeys.includes(t.key)) {
+              state.completedTaskKeys.push(t.key);
+              changed = true;
+            }
+          });
+        }
+        // Complete the day automatically only when ALL tasks in that day are done
+        if (item.tasks.length > 0 && item.tasks.every(t => isTaskDone(t))) {
           state.planDoneDays.push(item.day);
           changed = true;
         }
       });
+
       if (changed) saveState();
     }
 
@@ -1082,7 +1218,8 @@
         return p && p.bestScore >= Math.ceil((p.total || 1) * 0.7);
       }).length;
       const pct = Math.round((completedCount / TOPICS.length) * 100);
-      const chance = calcExamProbability();
+      const brk = getExamProbabilityBreakdown();
+      const chance = brk.pct;
 
       document.getElementById('sidebarProgressBar').style.width = pct + '%';
       document.getElementById('sidebarTopicsCount').textContent = `${completedCount} / ${TOPICS.length}`;
@@ -1163,7 +1300,7 @@
 
       if (state.mode === 'plan') {
         badgeEl.textContent = `День ${getCurrentPlanDay()}`;
-        timeEl.textContent = state.studyProfile ? `${state.studyProfile.minsPerDay} мин/день` : 'Базовый план (8 нед)';
+        timeEl.textContent = `${getTargetMinutesPerDay(state.studyProfile)} мин/день`;
         statusEl.textContent = `Выполнено дней: ${state.planDoneDays.length}`;
         titleEl.textContent = 'Персональный план подготовки к экзамену';
         subEl.textContent = 'Пошаговый маршрут на сегодня, завтра и далее — можно пересчитать под свой график в любой момент.';
@@ -1216,10 +1353,11 @@
     function renderPlanView() {
       const main = document.getElementById('mainContent');
       const plan = buildStudyPlan();
-      const curDay = getCurrentPlanDay();
-      const todayItem = plan[Math.min(curDay - 1, plan.length - 1)];
-      const tmrItem = plan[Math.min(curDay, plan.length - 1)];
-      const afterItem = plan[Math.min(curDay + 1, plan.length - 1)];
+      const targetMin = getTargetMinutesPerDay(state.studyProfile);
+      const curDay = Math.min(getCurrentPlanDay(), plan.length);
+      const todayItem = plan[Math.max(0, curDay - 1)];
+      const tmrItem = plan[curDay] || null;
+      const afterItem = plan[curDay + 1] || null;
       const prof = state.studyProfile;
 
       let surveyHtml = '';
@@ -1232,20 +1370,12 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label class="block font-semibold text-stone-700 mb-1">Когда ориентировочно экзамен?</label>
-                <select id="planWeeksSel" class="w-full p-2.5 rounded-xl border border-stone-200 bg-cream">
-                  <option value="2" ${(prof?.weeks===2)?'selected':''}>Через 2 недели (интенсив)</option>
-                  <option value="4" ${(prof?.weeks===4)?'selected':''}>Через 1 месяц</option>
-                  <option value="6" ${(prof?.weeks===6)?'selected':''}>Через 1,5 месяца</option>
-                  <option value="8" ${(!prof||prof?.weeks===8)?'selected':''}>Через 2 месяца (автошкола)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block font-semibold text-stone-700 mb-1">Сколько минут готовы уделять в день?</label>
+                <label class="block font-semibold text-stone-700 mb-1">Сколько минут реально готовы заниматься в день?</label>
                 <select id="planMinsSel" class="w-full p-2.5 rounded-xl border border-stone-200 bg-cream">
-                  <option value="10" ${(prof?.minsPerDay===10)?'selected':''}>10–15 мин (лёгкий ритм)</option>
-                  <option value="20" ${(!prof||prof?.minsPerDay===20)?'selected':''}>20–30 мин (оптимально)</option>
-                  <option value="45" ${(prof?.minsPerDay===45)?'selected':''}>45+ мин (ускоренно)</option>
+                  <option value="15" ${(targetMin===15)?'selected':''}>~15 мин/день (лёгкий ритм)</option>
+                  <option value="25" ${(targetMin===25)?'selected':''}>~25 мин/день (оптимально)</option>
+                  <option value="45" ${(targetMin===45)?'selected':''}>~45 мин/день (ускоренно)</option>
+                  <option value="60" ${(targetMin===60)?'selected':''}>~60 мин/день (интенсив)</option>
                 </select>
               </div>
               <div>
@@ -1264,51 +1394,93 @@
                 </select>
               </div>
             </div>
+            <p class="text-[11px] text-stone-500">План автоматически подбирает задания на выбранное время — с учётом реальной длительности каждого урока (5–7 мин), билета (~12 мин) и экзамена (~15 мин).</p>
             <button id="savePlanQuizBtn" type="button" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-plum-600 text-white hover:bg-plum-700 transition">Сохранить и пересчитать план</button>
           </div>
         `;
       }
 
-      const dayCard = (label, item, highlight) => `
-        <div class="p-4 rounded-2xl border ${highlight ? 'bg-gradient-to-br from-plum-50 to-blush border-plum-300' : 'bg-white border-stone-200'} flex flex-col justify-between gap-2.5">
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-[11px] font-bold uppercase tracking-wider ${highlight ? 'text-plum-700' : 'text-stone-400'}">${label} • День ${item.day}</span>
-              ${state.planDoneDays.includes(item.day) ? '<span class="text-[10px] font-bold text-sage-700 bg-sage-100 px-2 py-0.5 rounded-full">Готово ✓</span>' : ''}
+      const todayTasksHtml = todayItem.tasks.map((t, idx) => {
+        const done = isTaskDone(t);
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${done ? 'bg-sage-50/70 border-sage-200' : 'bg-white/90 border-stone-200/80'}">
+            <div class="min-w-0 flex items-start gap-2">
+              <span class="mt-0.5 shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold ${done ? 'bg-sage-600 text-white' : 'bg-stone-100 text-stone-500'}">${done ? '✓' : (idx + 1)}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold ${done ? 'text-sage-800 line-through' : 'text-stone-900'} leading-snug">${t.label}</div>
+                <div class="text-[11px] text-stone-500">~${t.minutes} мин</div>
+              </div>
             </div>
-            <h4 class="font-bold text-sm text-stone-900">${item.title}</h4>
-            <p class="text-xs text-stone-600 mt-1">${item.desc}</p>
+            <button type="button" data-day="${todayItem.day}" data-task-idx="${idx}" class="plan-task-btn shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-semibold ${done ? 'bg-stone-100 text-stone-600 hover:bg-stone-200' : 'bg-plum-600 text-white hover:bg-plum-700'} transition">${done ? 'Повтор' : 'Начать'}</button>
           </div>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            ${highlight
-              ? `<button type="button" data-plan-go="${item.day}" class="plan-go-btn px-4 py-2 rounded-xl text-xs font-semibold bg-plum-600 text-white hover:bg-plum-700 transition">${state.planDoneDays.includes(item.day) ? 'Повторить →' : 'Начать →'}</button>`
-              : `<span class="text-[11px] font-medium text-stone-400">Откроется по плану</span>`}
-            <span class="text-[11px] font-semibold ${state.planDoneDays.includes(item.day) ? 'text-sage-700' : 'text-stone-400'}">
-              ${state.planDoneDays.includes(item.day) ? 'Зачтено автоматически ✓' : (highlight ? 'Выполните модуль' : '')}
-            </span>
-          </div>
-        </div>
-      `;
+        `;
+      }).join('');
 
+      const nextCard = (label, item) => {
+        if (!item) return `
+          <div class="p-4 rounded-2xl border bg-white border-stone-200 flex flex-col justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400">${label}</span>
+              <h4 class="font-bold text-sm text-stone-900 mt-1">Финишная прямая 🎉</h4>
+              <p class="text-xs text-stone-500 mt-1">К этому моменту вся база 800 вопросов и 3 пробных экзамена будут пройдены.</p>
+            </div>
+          </div>`;
+        const isDone = state.planDoneDays.includes(item.day);
+        return `
+          <div class="p-4 rounded-2xl border bg-white border-stone-200 flex flex-col justify-between gap-2.5">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400">${label} • День ${item.day}</span>
+                <span class="text-[11px] font-bold text-plum-700 bg-plum-50 px-2 py-0.5 rounded-full">~${item.totalMinutes} мин</span>
+              </div>
+              <h4 class="font-bold text-sm text-stone-900">${item.title}</h4>
+              <ul class="mt-2 space-y-1 text-[11px] text-stone-600">
+                ${item.tasks.slice(0, 4).map(t => `<li class="flex items-center justify-between gap-2"><span class="truncate">• ${t.label}</span><span class="shrink-0 text-stone-400">${t.minutes} мин</span></li>`).join('')}
+                ${item.tasks.length > 4 ? `<li class="text-stone-400">+ ещё ${item.tasks.length - 4}</li>` : ''}
+              </ul>
+            </div>
+            <div class="text-[11px] font-medium ${isDone ? 'text-sage-700' : 'text-stone-400'}">${isDone ? 'Зачтено автоматически ✓' : 'Откроется по плану'}</div>
+          </div>
+        `;
+      };
+
+      const doneTodayCount = todayItem.tasks.filter(t => isTaskDone(t)).length;
+      const doneTodayMins = todayItem.tasks.filter(t => isTaskDone(t)).reduce((s, t) => s + t.minutes, 0);
       const pctDone = Math.round((state.planDoneDays.length / plan.length) * 100);
 
       main.innerHTML = `
         <div class="bot-fade space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-xs text-stone-600">
-              ${prof ? `Индивидуальный план: <strong>${prof.weeks} нед.</strong> • <strong>${prof.minsPerDay} мин/день</strong> • <strong>${prof.gearbox==='AT'?'АКПП':'МКПП'}</strong>` : 'Используется базовый план на <strong>8 недель</strong> (можно настроить под себя).'}
+              План под ваш ритм: <strong>~${targetMin} мин/день</strong> • всего <strong>${plan.length} ${plan.length < 5 ? 'дня' : 'дней'}</strong> • <strong>${prof?.gearbox==='AT'?'АКПП':'МКПП'}</strong>
             </div>
             <button id="openPlanQuizBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-plum-50 text-plum-700 border border-plum-200 hover:bg-plum-100">
-              ${prof ? 'Пересчитать план под мой прогресс' : 'Настроить индивидуальный план'}
+              ${prof ? 'Изменить время в день' : 'Настроить время в день'}
             </button>
           </div>
 
           ${surveyHtml}
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            ${dayCard('Сегодня', todayItem, true)}
-            ${dayCard('Завтра', tmrItem, false)}
-            ${dayCard('Послезавтра', afterItem, false)}
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div class="lg:col-span-2 p-4 rounded-2xl border bg-gradient-to-br from-plum-50 to-blush border-plum-300 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-plum-700">Сегодня • День ${todayItem.day}</span>
+                  <h4 class="font-bold text-sm sm:text-base text-stone-900">План на ~${todayItem.totalMinutes} мин <span class="font-normal text-stone-500 text-xs">(выполнено ${doneTodayMins} из ${todayItem.totalMinutes} мин)</span></h4>
+                </div>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${doneTodayCount === todayItem.tasks.length ? 'bg-sage-100 text-sage-700' : 'bg-white text-plum-700 border border-plum-200'}">
+                  ${doneTodayCount}/${todayItem.tasks.length} задач
+                </span>
+              </div>
+              <div class="space-y-2">
+                ${todayTasksHtml}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+              ${nextCard('Завтра', tmrItem)}
+              ${nextCard('Послезавтра', afterItem)}
+            </div>
           </div>
 
           <div class="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs">
@@ -1324,16 +1496,18 @@
                 <thead>
                   <tr class="border-b border-stone-200 text-stone-500">
                     <th class="py-2 pr-2">День</th>
-                    <th class="py-2 px-2">Задача</th>
+                    <th class="py-2 px-2">Задачи</th>
+                    <th class="py-2 px-2 text-right">Время</th>
                     <th class="py-2 pl-2 text-right">Статус</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-stone-100">
                   ${plan.slice(0, 14).map(p => `
                     <tr class="${p.day === curDay ? 'bg-blush/50' : ''}">
-                      <td class="py-2 pr-2 font-bold text-stone-700">День ${p.day}</td>
+                      <td class="py-2 pr-2 font-bold text-stone-700 whitespace-nowrap">День ${p.day}</td>
                       <td class="py-2 px-2 text-stone-800">${p.title}</td>
-                      <td class="py-2 pl-2 text-right">
+                      <td class="py-2 px-2 text-right font-medium text-stone-600 whitespace-nowrap">~${p.totalMinutes} мин</td>
+                      <td class="py-2 pl-2 text-right whitespace-nowrap">
                         <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                           state.planDoneDays.includes(p.day)
                             ? 'bg-sage-100 text-sage-700'
@@ -1357,29 +1531,35 @@
       const saveBtn = document.getElementById('savePlanQuizBtn');
       if (saveBtn) saveBtn.addEventListener('click', () => {
         playSound('correct');
+        const chosenMins = Number(document.getElementById('planMinsSel').value);
         state.studyProfile = {
-          weeks: Number(document.getElementById('planWeeksSel').value),
-          minsPerDay: Number(document.getElementById('planMinsSel').value),
+          weeks: Math.max(1, Math.ceil(buildStudyPlan().length / 7)),
+          minsPerDay: chosenMins,
           gearbox: document.getElementById('planGearSel').value,
           level: document.getElementById('planLvlSel').value,
           createdDate: getTodayStr()
         };
+        // Recompute weeks accurately after updating minsPerDay
+        state.studyProfile.weeks = Math.max(1, Math.ceil(buildStudyPlan().length / 7));
         state.showPlanQuiz = false;
         saveState();
         renderAll();
       });
 
-      main.querySelectorAll('.plan-go-btn').forEach(btn => {
+      main.querySelectorAll('.plan-task-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           playSound('tap');
-          const d = Number(btn.dataset.planGo);
+          const d = Number(btn.dataset.day);
+          const idx = Number(btn.dataset.taskIdx);
           const item = plan.find(x => x.day === d);
-          if (!item || !item.action) return;
-          if (item.action.type === 'lesson') { state.activeTopicId = item.action.id; state.mode = 'lesson'; state.lessonStep = 0; renderAll(); }
-          else if (item.action.type === 'mistakes') startQuiz('mistakes', 'Работа над ошибками');
-          else if (item.action.type === 'ticket') { state.activeTicketNum = item.action.num; startQuiz('ticket_quiz', `Билет №${item.action.num}`); }
-          else if (item.action.type === 'exam') startExamSimulation();
-          else if (item.action.type === 'checklist') { state.mode = 'checklist'; renderAll(); }
+          const task = item && item.tasks[idx];
+          if (!task || !task.action) return;
+          if (task.action.type === 'lesson') { state.activeTopicId = task.action.id; state.mode = 'lesson'; state.lessonStep = 0; renderAll(); }
+          else if (task.action.type === 'mistakes') startQuiz('mistakes', 'Работа над ошибками');
+          else if (task.action.type === 'blitz') startQuiz('blitz', 'Блиц-ловушки ГАИ');
+          else if (task.action.type === 'ticket') { state.activeTicketNum = task.action.num; startQuiz('ticket_quiz', `Билет №${task.action.num}`); }
+          else if (task.action.type === 'exam') startExamSimulation();
+          else if (task.action.type === 'checklist') { state.mode = 'checklist'; renderAll(); }
         });
       });
     }
@@ -1414,6 +1594,9 @@
               <div class="text-[11px] text-stone-500">Время занятий</div>
               <div class="text-2xl font-extrabold text-stone-900 mt-0.5 font-mono">${formatTimeSec(totalTime)}</div>
             </div>
+          </div>
+          <div class="px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-600">
+            <strong>Как считается шанс сдачи (${chance}%):</strong> база вопросов <strong>${brk.uniqueSolved}/${brk.totalPool}</strong> (до 45%), точность с учётом объёма (до 35%), уроки <strong>${brk.lessonsRead}/${TOPICS.length}</strong> (до 5%), план <strong>${brk.planPct}%</strong> (до 5%), сданные пробные экзамены <strong>${brk.passedExams}</strong> (до 9%).
           </div>
 
           <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs">
@@ -1783,6 +1966,7 @@
           autoCompletePlanDay('ticket', state.activeTicketNum);
         }
         if (state.mode === 'mistakes') autoCompletePlanDay('mistakes');
+        if (state.mode === 'blitz') autoCompletePlanDay('blitz');
         if (isExam) {
           state.examHistory.push({ date: getTodayStr(), passed, correct: state.sessionCorrect, total: state.examQuestions.length, errors: state.examErrors, timeSec: state.sessionElapsedSec });
           autoCompletePlanDay('exam');
@@ -1850,6 +2034,8 @@
           state.selectedOption = chosen;
           state.answered = true;
           state.dailyLog[today].answered++;
+          if (!Array.isArray(state.solvedQuestionIds)) state.solvedQuestionIds = [];
+          if (q && q.id && !state.solvedQuestionIds.includes(q.id)) state.solvedQuestionIds.push(q.id);
 
           const tpKey = (q.originalTopics && q.originalTopics[0]) || q.topicId || 'Общие положения';
           if (!state.topicStats[tpKey]) state.topicStats[tpKey] = { answered: 0, correct: 0 };
@@ -2103,6 +2289,8 @@
       state.penaltySelected = [];
       state.examHistory = [];
       state.planDoneDays = [];
+      state.completedTaskKeys = [];
+      state.solvedQuestionIds = [];
       state.marathonIndex = 0;
       state.streak = 0;
       state.firstVisitDate = getTodayStr();
